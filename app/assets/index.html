@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Орбита</title>
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#05030f;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,-apple-system,Roboto,sans-serif}
+  canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+'use strict';
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W = 400, H = 700, SCALE = 1, DPR = 1;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  const cw = window.innerWidth, ch = window.innerHeight;
+  cv.width = Math.floor(cw * DPR); cv.height = Math.floor(ch * DPR);
+  SCALE = cw / 400;           // logical width is always 400
+  W = 400; H = ch / SCALE;
+}
+window.addEventListener('resize', resize); resize();
+
+// ---------- storage ----------
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('orbita_'+k); return v === null ? d : JSON.parse(v);}catch(e){return d;} },
+  set(k, v){ try{ localStorage.setItem('orbita_'+k, JSON.stringify(v)); }catch(e){} }
+};
+let best = store.get('best', 0);
+let wallet = store.get('stars', 0);
+let soundOn = store.get('sound', true);
+const SKINS = [
+  {name:'Искра',   col:'#7df9ff', price:0},
+  {name:'Лава',    col:'#ff7a3d', price:30},
+  {name:'Мята',    col:'#5dffa0', price:60},
+  {name:'Фуксия',  col:'#ff4fd8', price:100},
+  {name:'Золото',  col:'#ffd84a', price:160},
+  {name:'Радуга',  col:'rainbow', price:250},
+];
+let owned = store.get('owned', [0]);
+let skin = store.get('skin', 0);
+
+// ---------- audio ----------
+let actx = null;
+function audio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(actx && actx.state==='suspended') actx.resume(); }
+function beep(f, dur, type, vol, slide){
+  if(!soundOn || !actx) return;
+  const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type||'sine'; o.frequency.setValueAtTime(f, t);
+  if(slide) o.frequency.exponentialRampToValueAtTime(slide, t+dur);
+  g.gain.setValueAtTime(vol||0.15, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+dur+0.02);
+}
+function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
+
+// ---------- helpers ----------
+const rnd = (a,b)=>a+Math.random()*(b-a);
+const clamp = (v,a,b)=>v<a?a:v>b?b:v;
+const TAU = Math.PI*2;
+function skinColor(t){
+  const s = SKINS[skin].col;
+  if(s !== 'rainbow') return s;
+  return 'hsl('+((t*120)%360)+',100%,65%)';
+}
+
+// ---------- game state ----------
+let state = 'menu';   // menu | play | over | shop
+let player, planets, stars, particles, floaters, camY, camTarget, score, runStars, combo, time, jumps, shake, danger, newBest, deathT, bgStars;
+
+function makeBg(){
+  bgStars = [];
+  for(let i=0;i<120;i++) bgStars.push({x:rnd(0,400), y:rnd(0,2000), z:rnd(0.15,0.6), r:rnd(0.4,1.6), tw:rnd(0,TAU)});
+}
+makeBg();
+particles = []; floaters = []; planets = []; stars = []; score = 0; time = 0; shake = 0;
+
+function newPlanet(y, idx){
+  const lvl = Math.min(idx/40, 1);       // difficulty 0..1
+  const r = rnd(16, 26) * (1 - lvl*0.25);
+  const p = {
+    x: rnd(60, 340), y, r,
+    orbit: r + rnd(26, 36),
+    spin: (Math.random()<0.5?-1:1) * rnd(2.2, 3.0) * (1 + lvl*0.6),
+    type: 'normal', vx:0, life:0, maxLife:0, hue: rnd(0,360), idx, dead:false, pulse:0
+  };
+  const roll = Math.random();
+  if(idx > 4 && roll < 0.18 + lvl*0.2){ p.type='move'; p.vx = (Math.random()<0.5?-1:1)*rnd(40,80)*(1+lvl); }
+  else if(idx > 8 && roll < 0.36 + lvl*0.25){ p.type='fragile'; p.maxLife = rnd(2.2, 3.2) - lvl*0.9; }
+  else if(idx > 12 && roll < 0.46 + lvl*0.25){ p.type='turbo'; p.spin *= 1.6; }
+  return p;
+}
+
+function reset(){
+  planets = []; stars = []; particles = []; floaters = [];
+  score = 0; runStars = 0; combo = 0; time = 0; jumps = 0; shake = 0; danger = 0; newBest = false; deathT = 0;
+  let y = H*0.72;
+  const first = newPlanet(y, 0); first.x = 200; first.spin = 2.4; planets.push(first);
+  for(let i=1;i<12;i++){ y -= rnd(150, 200); planets.push(newPlanet(y, i)); }
+  sprinkleStars();
+  player = {x:first.x+first.orbit, y:first.y, vx:0, vy:0, at:first, ang:0, rad:first.orbit, trail:[], alive:true, last:null, flyT:0};
+  camY = first.y - H*0.72; camTarget = camY;
+}
+
+function sprinkleStars(){
+  for(let i=1;i<planets.length;i++){
+    const a = planets[i-1], b = planets[i];
+    if(b.starred) continue; b.starred = true;
+    if(Math.random() < 0.7){
+      const n = 1 + (Math.random()*3|0);
+      for(let k=1;k<=n;k++){
+        const t = k/(n+1);
+        stars.push({x: a.x+(b.x-a.x)*t + rnd(-25,25), y: a.y+(b.y-a.y)*t, got:false, ph:rnd(0,TAU)});
+      }
+    }
+  }
+}
+
+function burst(x,y,col,n,spd,life){
+  for(let i=0;i<n;i++){
+    const a = rnd(0,TAU), s = rnd(spd*0.3, spd);
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rnd(life*0.5,life),max:life,col,r:rnd(1,3)});
+  }
+}
+function floatText(x,y,txt,col){ floaters.push({x,y,txt,col,t:0}); }
+
+// ---------- input ----------
+let pressed = false;
+function onTap(px, py){
+  audio();
+  const x = px / SCALE, y = py / SCALE;
+  if(state === 'menu'){
+    if(hit(btnShop, x, y)){ state='shop'; beep(500,0.08,'triangle'); return; }
+    if(hit(btnSound, x, y)){ soundOn=!soundOn; store.set('sound',soundOn); beep(700,0.08); return; }
+    reset(); state='play'; beep(440,0.1,'triangle',0.15,880); return;
+  }
+  if(state === 'shop'){
+    for(let i=0;i<SKINS.length;i++){
+      const b = shopBtn(i);
+      if(hit(b,x,y)){
+        if(owned.includes(i)){ skin=i; store.set('skin',i); beep(800,0.08); }
+        else if(wallet >= SKINS[i].price){ wallet-=SKINS[i].price; owned.push(i); skin=i; store.set('stars',wallet); store.set('owned',owned); store.set('skin',i); beep(600,0.25,'square',0.1,1200); buzz(30); }
+        else { beep(150,0.2,'sawtooth',0.08); }
+        return;
+      }
+    }
+    if(hit(btnBack,x,y)){ state='menu'; beep(400,0.08,'triangle'); }
+    return;
+  }
+  if(state === 'over'){
+    if(deathT < 0.6) return;
+    if(hit(btnMenu,x,y)){ state='menu'; beep(400,0.08,'triangle'); return; }
+    reset(); state='play'; beep(440,0.1,'triangle',0.15,880); return;
+  }
+  if(state === 'play') launch();
+}
+cv.addEventListener('touchstart', e => { e.preventDefault(); const t = e.changedTouches[0]; onTap(t.clientX, t.clientY); }, {passive:false});
+cv.addEventListener('mousedown', e => { onTap(e.clientX, e.clientY); });
+window.addEventListener('keydown', e => { if(e.code==='Space'){ onTap(200*SCALE, H*0.5*SCALE); } });
+
+function hit(b,x,y){ return x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+b.h; }
+const btnShop = {x:110,y:0,w:180,h:52}, btnSound = {x:330,y:0,w:54,h:54}, btnBack = {x:110,y:0,w:180,h:52}, btnMenu = {x:120,y:0,w:160,h:48};
+function shopBtn(i){ const col=i%2, row=(i/2)|0; return {x:30+col*180, y:170+row*130, w:160, h:115}; }
+
+function launch(){
+  const p = player;
+  if(!p.at || !p.alive) return;
+  const pl = p.at;
+  const sp = pl.spin * p.rad;                  // tangential speed
+  p.vx = -Math.sin(p.ang) * sp + pl.vx;
+  p.vy =  Math.cos(p.ang) * sp;
+  const mag = Math.hypot(p.vx,p.vy), want = clamp(mag, 430, 640);
+  p.vx *= want/mag; p.vy *= want/mag;
+  p.last = pl; p.at = null; p.flyT = 0;
+  jumps++;
+  beep(520,0.12,'triangle',0.12,300);
+  burst(p.x,p.y,skinColor(time),10,140,0.4);
+}
+
+// ---------- update ----------
+const GRAV = 300;
+function update(dt){
+  time += dt;
+  // background parallax / particles always
+  for(const pt of particles){ pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vx*=0.96; pt.vy*=0.96; pt.life-=dt; }
+  particles = particles.filter(pt=>pt.life>0);
+  for(const f of floaters) f.t += dt;
+  floaters = floaters.filter(f=>f.t<1.1);
+  if(shake>0) shake = Math.max(0, shake - dt*30);
+
+  if(state === 'menu' || state === 'shop'){ camY -= dt*20; return; }
+  if(state === 'over'){ deathT += dt; return; }
+
+  const p = player;
+  // planets
+  for(const pl of planets){
+    pl.pulse = Math.max(0, pl.pulse - dt*3);
+    if(pl.type==='move' && !pl.dead){
+      pl.x += pl.vx*dt;
+      if(pl.x < pl.orbit+8){ pl.x = pl.orbit+8; pl.vx*=-1; }
+      if(pl.x > 400-pl.orbit-8){ pl.x = 400-pl.orbit-8; pl.vx*=-1; }
+    }
+    if(pl.dead) pl.r = Math.max(0, pl.r - dt*60);
+  }
+
+  if(p.at){
+    const pl = p.at;
+    p.ang += pl.spin * dt;
+    p.rad += (pl.orbit - p.rad) * Math.min(1, dt*10);
+    p.x = pl.x + Math.cos(p.ang)*p.rad;
+    p.y = pl.y + Math.sin(p.ang)*p.rad;
+    if(pl.type==='fragile'){
+      pl.life += dt;
+      if(pl.life >= pl.maxLife){
+        pl.dead = true;
+        burst(pl.x,pl.y,'#ff5566',30,220,0.8); beep(120,0.3,'sawtooth',0.12,60); shake=8; buzz(40);
+        // fling the player off with orbit velocity
+        const sp = pl.spin*p.rad;
+        p.vx = -Math.sin(p.ang)*sp*0.6; p.vy = Math.cos(p.ang)*sp*0.6;
+        p.last = pl; p.at = null; p.flyT = 0;
+      }
+    }
+  } else {
+    p.flyT += dt;
+    p.vy += GRAV*dt;
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    // side walls bounce
+    if(p.x < 8){ p.x = 8; p.vx = Math.abs(p.vx)*0.85; beep(300,0.05,'square',0.05); burst(p.x,p.y,'#8888ff',6,80,0.3); }
+    if(p.x > 392){ p.x = 392; p.vx = -Math.abs(p.vx)*0.85; beep(300,0.05,'square',0.05); burst(p.x,p.y,'#8888ff',6,80,0.3); }
+    // capture
+    for(const pl of planets){
+      if(pl.dead || pl === p.last && p.flyT < 0.35) continue;
+      const dx = p.x-pl.x, dy = p.y-pl.y, d = Math.hypot(dx,dy);
+      if(d < pl.orbit + 10){
+        capture(pl, d, dx, dy);
+        break;
+      }
+    }
+    // stars
+  }
+  for(const s of stars){
+    if(s.got) continue;
+    if(Math.hypot(p.x-s.x, p.y-s.y) < 22){
+      s.got = true; runStars++; wallet++; store.set('stars', wallet);
+      beep(1200+ (runStars%5)*120, 0.09, 'sine', 0.1);
+      burst(s.x,s.y,'#ffe066',8,120,0.4);
+    }
+  }
+  // trail
+  p.trail.push({x:p.x,y:p.y}); if(p.trail.length>22) p.trail.shift();
+
+  // camera: follows player, plus a slowly rising "pressure" floor
+  const target = p.y - H*0.62;
+  camTarget = Math.min(camTarget, target);
+  const pushSpeed = 18 + Math.min(score, 600)*0.07;      // auto-scroll px/s
+  camTarget -= pushSpeed*dt * (jumps>0?1:0);
+  camY += (camTarget - camY) * Math.min(1, dt*4);
+
+  // score = height climbed
+  const h = Math.max(0, Math.floor((H*0.72 - (planets.length?0:0) - p.y + 0) / 10));
+  if(h > score) score = h;
+
+  // danger: how close to bottom
+  const screenY = p.y - camY;
+  danger = clamp((screenY - H*0.75)/(H*0.25), 0, 1);
+  if(screenY > H + 30 || (p.at && p.at.y - camY > H + p.at.orbit)) die();
+
+  // generate more planets, cull old
+  let top = planets[planets.length-1];
+  while(top.y > camY - 400){
+    const np = newPlanet(top.y - rnd(150, 205) - Math.min(score,800)*0.02, top.idx+1);
+    planets.push(np); top = np;
+  }
+  sprinkleStars();
+  planets = planets.filter(pl => pl.y - camY < H + 200 || pl === p.at);
+  stars = stars.filter(s => s.y - camY < H + 100);
+}
+
+function capture(pl, d, dx, dy){
+  const p = player;
+  p.at = pl; p.ang = Math.atan2(dy,dx); p.rad = d;
+  // keep spin direction consistent with incoming motion for a smooth catch
+  const cross = dx*p.vy - dy*p.vx;
+  const dir = cross >= 0 ? 1 : -1;
+  pl.spin = Math.abs(pl.spin) * dir;
+  pl.pulse = 1;
+  if(pl !== p.last){
+    // perfect = arrived close to the planet surface
+    const perfect = d < pl.orbit - 4;
+    if(perfect){ combo++; const bonus = 5*combo; score += bonus; floatText(pl.x, pl.y - pl.orbit - 10, 'ИДЕАЛЬНО ×'+combo+'  +'+bonus, '#ffe066'); beep(880,0.15,'triangle',0.13,1320); buzz(15); }
+    else { combo = 0; beep(660,0.1,'sine',0.12); }
+    burst(p.x,p.y,skinColor(time),14,160,0.5);
+  } else {
+    beep(500,0.08,'sine',0.08);
+  }
+  p.vx = p.vy = 0;
+}
+
+function die(){
+  if(!player.alive) return;
+  player.alive = false; state = 'over'; deathT = 0;
+  burst(player.x, player.y, skinColor(time), 40, 260, 1);
+  shake = 12; buzz([60,40,80]);
+  beep(300,0.5,'sawtooth',0.12,50);
+  if(score > best){ best = score; newBest = true; store.set('best', best); }
+}
+
+// ---------- render ----------
+function draw(){
+  ctx.setTransform(DPR*SCALE,0,0,DPR*SCALE,0,0);
+  // background gradient shifting with height
+  const hue = (230 + (score||0)*0.15) % 360;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, 'hsl('+hue+',60%,7%)');
+  g.addColorStop(1, 'hsl('+((hue+40)%360)+',70%,3%)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  // parallax stars
+  for(const s of bgStars){
+    let y = (s.y - camY*s.z) % 2000; if(y<0) y+=2000;
+    if(y > H) continue;
+    ctx.globalAlpha = 0.4 + 0.4*Math.sin(time*2+s.tw);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(s.x, y, s.r, s.r);
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.save();
+  if(shake>0) ctx.translate(rnd(-shake,shake)*0.5, rnd(-shake,shake)*0.5);
+  ctx.translate(0, -camY);
+
+  if(state==='play' || state==='over'){
+    drawWorld();
+  } else {
+    drawMenuWorld();
+  }
+
+  // particles
+  for(const pt of particles){
+    ctx.globalAlpha = Math.max(0, pt.life/pt.max);
+    ctx.fillStyle = pt.col;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for(const f of floaters){
+    ctx.globalAlpha = 1 - f.t/1.1;
+    ctx.fillStyle = f.col; ctx.font = 'bold 16px system-ui,Roboto,sans-serif'; ctx.textAlign='center';
+    ctx.fillText(f.txt, f.x, f.y - f.t*40);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // danger vignette
+  if(state==='play' && danger>0){
+    const dg = ctx.createLinearGradient(0,H*0.7,0,H);
+    dg.addColorStop(0,'rgba(255,40,80,0)'); dg.addColorStop(1,'rgba(255,40,80,'+(0.45*danger*(0.7+0.3*Math.sin(time*12)))+')');
+    ctx.fillStyle = dg; ctx.fillRect(0,H*0.7,W,H*0.3);
+  }
+
+  if(state==='play') drawHUD();
+  else if(state==='menu') drawMenu();
+  else if(state==='shop') drawShop();
+  else if(state==='over'){ drawHUD(); drawOver(); }
+}
+
+function glowCircle(x,y,r,col,blur){
+  ctx.shadowColor = col; ctx.shadowBlur = blur;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawPlanet(pl){
+  if(pl.r <= 0.5) return;
+  let col, ring;
+  if(pl.type==='move'){ col='#4fc3ff'; ring='rgba(79,195,255,0.35)'; }
+  else if(pl.type==='fragile'){ const k = pl.maxLife? pl.life/pl.maxLife : 0; col = 'hsl('+(30-30*k)+',100%,'+(60-10*k)+'%)'; ring='rgba(255,90,90,0.4)'; }
+  else if(pl.type==='turbo'){ col='#c77dff'; ring='rgba(199,125,255,0.4)'; }
+  else { col='hsl('+pl.hue+',70%,60%)'; ring='rgba(255,255,255,0.18)'; }
+
+  // orbit ring
+  ctx.strokeStyle = ring; ctx.lineWidth = 1.5 + pl.pulse*3;
+  ctx.setLineDash([4,7]); ctx.lineDashOffset = -time*pl.spin*10;
+  ctx.beginPath(); ctx.arc(pl.x,pl.y,pl.orbit + pl.pulse*6,0,TAU); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // body
+  const r = pl.r * (pl.type==='fragile' && pl.life>0 ? 1 + Math.sin(time*30)*0.06*(pl.life/pl.maxLife) : 1);
+  glowCircle(pl.x,pl.y,r,col,18);
+  // shading
+  const sg = ctx.createRadialGradient(pl.x-r*0.4,pl.y-r*0.4,r*0.1,pl.x,pl.y,r);
+  sg.addColorStop(0,'rgba(255,255,255,0.55)'); sg.addColorStop(1,'rgba(0,0,0,0.35)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(pl.x,pl.y,r,0,TAU); ctx.fill();
+
+  if(pl.type==='turbo'){
+    ctx.strokeStyle='rgba(255,255,255,0.7)'; ctx.lineWidth=2;
+    for(let i=0;i<3;i++){ const a = time*pl.spin + i*TAU/3; ctx.beginPath(); ctx.arc(pl.x,pl.y,r+5,a,a+0.6); ctx.stroke(); }
+  }
+  if(pl.type==='fragile' && pl.life>0 && !pl.dead){
+    const k = 1 - pl.life/pl.maxLife;
+    ctx.strokeStyle='#fff'; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(pl.x,pl.y,r+7,-Math.PI/2,-Math.PI/2+TAU*k); ctx.stroke();
+  }
+  if(pl.type==='move'){
+    ctx.fillStyle='rgba(255,255,255,0.8)';
+    const s = Math.sign(pl.vx);
+    ctx.beginPath(); ctx.moveTo(pl.x+s*(r+12),pl.y); ctx.lineTo(pl.x+s*(r+5),pl.y-5); ctx.lineTo(pl.x+s*(r+5),pl.y+5); ctx.fill();
+  }
+}
+
+function drawWorld(){
+  for(const s of stars){
+    if(s.got) continue;
+    drawStar(s.x, s.y + Math.sin(time*3+s.ph)*3, 7, time+s.ph);
+  }
+  for(const pl of planets) drawPlanet(pl);
+
+  const p = player;
+  // trajectory hint for first jumps
+  if(p.alive && p.at && jumps < 3){
+    const pl = p.at, sp = pl.spin*p.rad;
+    let vx = -Math.sin(p.ang)*sp + pl.vx, vy = Math.cos(p.ang)*sp;
+    const m = Math.hypot(vx,vy), w = clamp(m,430,640); vx*=w/m; vy*=w/m;
+    let x=p.x, y=p.y;
+    ctx.fillStyle='rgba(255,255,255,0.35)';
+    for(let i=0;i<26;i++){
+      for(let k=0;k<3;k++){ vy+=GRAV*0.016; x+=vx*0.016; y+=vy*0.016; if(x<8){x=8;vx=-vx*0.85;} if(x>392){x=392;vx=-vx*0.85;} }
+      ctx.beginPath(); ctx.arc(x,y,2,0,TAU); ctx.fill();
+    }
+  }
+  if(p.alive){
+    // trail
+    for(let i=0;i<p.trail.length;i++){
+      const t = p.trail[i], k = i/p.trail.length;
+      ctx.globalAlpha = k*0.6; ctx.fillStyle = skinColor(time - (1-k));
+      ctx.beginPath(); ctx.arc(t.x,t.y, 2+k*5, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    glowCircle(p.x,p.y,8,skinColor(time),24);
+    glowCircle(p.x,p.y,4,'#fff',8);
+  }
+}
+
+function drawStar(x,y,r,rot){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(rot*0.8);
+  ctx.shadowColor='#ffd84a'; ctx.shadowBlur=12; ctx.fillStyle='#ffe066';
+  ctx.beginPath();
+  for(let i=0;i<10;i++){ const rr = i%2? r*0.45 : r; const a = i*Math.PI/5 - Math.PI/2; ctx.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); }
+  ctx.closePath(); ctx.fill(); ctx.shadowBlur=0; ctx.restore();
+}
+
+function drawMenuWorld(){
+  // decorative orbiting comet around a big planet
+  const cx = 200, cy = camY + H*0.47;
+  ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.setLineDash([4,7]); ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.arc(cx,cy,78,0,TAU); ctx.stroke(); ctx.setLineDash([]);
+  glowCircle(cx,cy,42,'hsl('+((time*20)%360)+',70%,60%)',30);
+  const sg = ctx.createRadialGradient(cx-16,cy-16,4,cx,cy,42);
+  sg.addColorStop(0,'rgba(255,255,255,0.5)'); sg.addColorStop(1,'rgba(0,0,0,0.35)');
+  ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(cx,cy,42,0,TAU); ctx.fill();
+  for(let i=0;i<18;i++){
+    const a = time*2.2 - i*0.06; const k = 1-i/18;
+    ctx.globalAlpha = k*0.7; ctx.fillStyle = skinColor(time - i*0.05);
+    ctx.beginPath(); ctx.arc(cx+Math.cos(a)*78, cy+Math.sin(a)*78, 2+k*6, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  glowCircle(cx+Math.cos(time*2.2)*78, cy+Math.sin(time*2.2)*78, 8, skinColor(time), 24);
+}
+
+function text(t,x,y,size,col,align,weight){
+  ctx.font = (weight||'bold')+' '+size+'px system-ui,Roboto,sans-serif';
+  ctx.textAlign = align||'center'; ctx.textBaseline='middle';
+  ctx.fillStyle = col; ctx.fillText(t,x,y);
+}
+function button(b,label,col,txtCol){
+  ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 16;
+  roundRect(b.x,b.y,b.w,b.h,b.h/2); ctx.fill(); ctx.shadowBlur=0;
+  text(label, b.x+b.w/2, b.y+b.h/2+1, 20, txtCol||'#0a0620');
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+
+function drawHUD(){
+  const top = 34;
+  text(String(score), 200, top+14, 44, '#fff');
+  text('★ '+runStars, 22, top, 18, '#ffe066', 'left');
+  text('РЕКОРД '+best, 378, top, 14, 'rgba(255,255,255,0.6)', 'right', '600');
+  if(combo>1) text('КОМБО ×'+combo, 200, top+48, 15, '#ffe066');
+  if(jumps===0 && state==='play'){
+    const a = 0.6+0.4*Math.sin(time*5);
+    ctx.globalAlpha = a;
+    text('Тапни, чтобы сорваться с орбиты', 200, H*0.88, 17, '#fff', 'center', '600');
+    text('и поймай следующую планету', 200, H*0.88+24, 15, 'rgba(255,255,255,0.75)', 'center', '500');
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawMenu(){
+  const t = H*0.15;
+  ctx.shadowColor = '#7df9ff'; ctx.shadowBlur = 25;
+  text('ОРБИТА', 200, t, 64, '#fff', 'center', '900');
+  ctx.shadowBlur = 0;
+  text('прыжки между планетами', 200, t+46, 16, 'rgba(255,255,255,0.65)', 'center', '500');
+  text('РЕКОРД  '+best, 200, H*0.68, 20, '#fff');
+  text('★ '+wallet, 200, H*0.68+30, 18, '#ffe066');
+  const a = 0.55+0.45*Math.sin(time*4);
+  ctx.globalAlpha = a; text('ТАПНИ, ЧТОБЫ ИГРАТЬ', 200, H*0.79, 20, '#7df9ff', 'center', '800'); ctx.globalAlpha=1;
+  btnShop.y = H*0.86; button(btnShop, 'СКИНЫ', '#ffe066');
+  btnSound.y = 18; btnSound.x = 330;
+  ctx.fillStyle='rgba(255,255,255,0.1)'; roundRect(btnSound.x,btnSound.y,btnSound.w,btnSound.h,14); ctx.fill();
+  text(soundOn?'🔊':'🔇', btnSound.x+27, btnSound.y+28, 24, '#fff');
+}
+
+function drawShop(){
+  ctx.fillStyle='rgba(5,3,15,0.7)'; ctx.fillRect(0,0,W,H);
+  text('СКИНЫ', 200, 80, 40, '#fff', 'center', '900');
+  text('★ '+wallet, 200, 125, 22, '#ffe066');
+  for(let i=0;i<SKINS.length;i++){
+    const b = shopBtn(i), s = SKINS[i];
+    const sel = skin===i, own = owned.includes(i);
+    ctx.fillStyle = sel ? 'rgba(125,249,255,0.18)' : 'rgba(255,255,255,0.06)';
+    roundRect(b.x,b.y,b.w,b.h,18); ctx.fill();
+    if(sel){ ctx.strokeStyle='#7df9ff'; ctx.lineWidth=2; roundRect(b.x,b.y,b.w,b.h,18); ctx.stroke(); }
+    const col = s.col==='rainbow' ? 'hsl('+((time*120)%360)+',100%,65%)' : s.col;
+    glowCircle(b.x+b.w/2, b.y+38, 14, col, 22);
+    glowCircle(b.x+b.w/2, b.y+38, 6, '#fff', 6);
+    text(s.name, b.x+b.w/2, b.y+72, 16, '#fff');
+    text(sel?'ВЫБРАН': own?'ВЫБРАТЬ':'★ '+s.price, b.x+b.w/2, b.y+96, 14, own?'rgba(255,255,255,0.6)': (wallet>=s.price?'#ffe066':'#ff7080'), 'center','700');
+  }
+  btnBack.y = 170 + 3*130 + 20; if(btnBack.y > H-70) btnBack.y = H-70;
+  button(btnBack, 'НАЗАД', '#7df9ff');
+}
+
+function drawOver(){
+  const k = Math.min(1, deathT*3);
+  ctx.fillStyle='rgba(5,3,15,'+(0.75*k)+')'; ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha = k;
+  const y0 = H*0.3;
+  text('ОРБИТА ПОТЕРЯНА', 200, y0, 30, '#ff6b8b', 'center', '900');
+  text(String(score), 200, y0+75, 72, '#fff', 'center', '900');
+  if(newBest){ ctx.globalAlpha = k*(0.6+0.4*Math.sin(time*8)); text('НОВЫЙ РЕКОРД!', 200, y0+125, 22, '#ffe066'); ctx.globalAlpha=k; }
+  else text('рекорд '+best, 200, y0+125, 18, 'rgba(255,255,255,0.6)', 'center', '600');
+  text('+★ '+runStars+'   (всего '+wallet+')', 200, y0+165, 18, '#ffe066', 'center', '700');
+  if(deathT>0.6){
+    const a = 0.55+0.45*Math.sin(time*4);
+    ctx.globalAlpha = k*a; text('ТАПНИ — ЕЩЁ РАЗ', 200, y0+230, 22, '#7df9ff', 'center', '800'); ctx.globalAlpha=k;
+  }
+  btnMenu.y = y0+280; button(btnMenu, 'МЕНЮ', 'rgba(255,255,255,0.85)');
+  ctx.globalAlpha = 1;
+}
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now){
+  let dt = (now-last)/1000; last = now;
+  if(dt > 0.05) dt = 0.05;
+  // sub-step physics for stability
+  const steps = 2;
+  for(let i=0;i<steps;i++) update(dt/steps);
+  draw();
+  requestAnimationFrame(frame);
+}
+camY = 0;
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', ()=>{ last = performance.now(); if(document.hidden && actx) actx.suspend(); });
+})();
+</script>
+</body>
+</html>
