@@ -877,7 +877,7 @@ function hudMap() {
 /* ---------- Вход в зону ---------- */
 function startZone(z) {
   if (z > S.unlocked) return;
-  if (S.lives <= 0) S.lives = CONFIG.startLives;
+  if (S.lives < CONFIG.startLives) S.lives = CONFIG.startLives; // каждая зона — минимум 3 жизни (зелья дают запас сверх этого)
   const topic = z + 1;
   const ids = pickRegular(topic, CONFIG.regularPerZone[z]);
   const steps = ids.map(id => ({ k: "q", id }));
