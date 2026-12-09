@@ -810,10 +810,10 @@ function screenRules(back) {
     <li><b>❤️ Жизни:</b> 3. Ошибка или конец времени — минус жизнь. Жизни кончились — зону можно пройти заново.</li>
     <li><b>Таймер</b> на вопрос: от 30 с в 1-й зоне до 15 с в 5-й (сложные типы — чуть дольше).</li>
     <li><b>🔥 Комбо:</b> 3 верных подряд — очки ×2, 5 — ×3, 8 — ×5.</li>
-    <li><b>Страж</b> в конце зоны: верный ответ — удар по нему, ошибка — удар по тебе.</li>
+    <li><b>Страж</b> в конце зоны: перед боем — привал, жизни восстанавливаются до 3. Верный ответ — удар по Стражу, ошибка — удар по тебе.</li>
     <li><b>Лавка</b> между зонами: 🔦 факел, ⏳ часы, 🛡 амулет, ❤ зелье.</li>
     <li><b>События:</b> 🎁 сундук-мимик (ставка монет) и 📜 свиток мудреца (факт + вопрос).</li>
-    <li><b>🔁 Эхо ошибок:</b> вопросы с ошибками могут вернуться — шанс разобраться. На оценку они не влияют.</li>
+    <li><b>🔁 Эхо ошибок:</b> вопросы с ошибками могут вернуться — шанс разобраться. На оценку и жизни они не влияют.</li>
   </ul>
   <h3>⌨️ Клавиатура</h3>
   <p><span class="kbd">1</span>–<span class="kbd">4</span> — варианты, <span class="kbd">1</span>/<span class="kbd">2</span> или <span class="kbd">←</span>/<span class="kbd">→</span> — правда/миф,
@@ -939,9 +939,11 @@ function eventScroll() {
 
 /* ---------- Босс ---------- */
 function bossIntro() {
-  const R = S.run, z = R.zone, b = ZONES[z].boss; S.screen = "zone"; save();
+  const R = S.run, z = R.zone, b = ZONES[z].boss; S.screen = "zone";
+  const healed = S.lives < CONFIG.startLives; if (healed) S.lives = CONFIG.startLives; // привал перед Стражем
+  save();
   R.taunt = pick(b.taunts); R.tauntKind = "t";
-  render(`${hud()}<div class="panel stack center card"><p class="muted">Из темноты выходит Страж зоны…</p>${bossSVG(z, "boss-big")}
+  render(`${hud()}<div class="panel stack center card">${healed ? `<p class="fb ok" style="margin:0">🔥 Привал у костра: жизни восстановлены до ${CONFIG.startLives} ❤️</p>` : ""}<p class="muted">Из темноты выходит Страж зоны…</p>${bossSVG(z, "boss-big")}
    <h2>${b.name}</h2><div class="bubble" style="display:inline-block">«${esc(R.taunt)}»</div>
    <p>Нужно <b>${R.bossMax} ${plural(R.bossMax, "верный ответ", "верных ответа", "верных ответов")}</b>, чтобы победить. Каждая ошибка — удар по тебе!
    ${z === 4 ? "<br><b>Финальный Страж задаёт вопросы по всем темам!</b>" : ""}</p>
@@ -1166,7 +1168,7 @@ function finishAnswer(ok, info = {}) {
     S.streak = 0;
     if (R.bet) msg = `🎁 Мимик проглотил твою ставку: −${R.bet} 🪙`;
     if (!m.echo && !S.echo.includes(q.id)) S.echo.push(q.id);
-    if (S.amuletOn) { S.amuletOn = false; shield = true; } else { S.lives--; lifeLost = true; }
+    if (m.echo) { /* эхо — обучающий повтор: жизнь не отнимается */ } else if (S.amuletOn) { S.amuletOn = false; shield = true; } else { S.lives--; lifeLost = true; }
     Sound.wrong(); shakeScreen();
     if (m.boss) { R.taunt = pick(ZONES[R.zone].boss.taunts); const sy = $("#bossSay"); if (sy) sy.textContent = "«Ха! " + R.taunt + "»"; }
   }
