@@ -2,9 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#14101f">
 <title>Экспедиция в Затерянный Архив: Интеллектуальная собственность</title>
+<meta name="claude:search" content="Браузерная игра-викторина и тест по теме «Государственное управление интеллектуальной собственностью»: игрок-исследователь проходит пять зон Архива, отвечает на вопросы шести типов и сражается со Стражами. Тёмный архив с золотом, карта в стиле настольной игры, жизни, таймер, комбо, лавка и итоговая оценка по пятибалльной шкале с отчётом для преподавателя.">
 <script>
 /* =====================================================================
    БАНК ВОПРОСОВ — ПРАВЬТЕ ЗДЕСЬ, логику трогать не нужно.
@@ -562,6 +563,9 @@ ul.clean{padding-left:20px;margin:.3em 0}
 <canvas id="fx" aria-hidden="true"></canvas>
 <script>
 "use strict";
+/* Безопасное хранилище: если localStorage недоступен (приватный режим, песочница) — работаем в памяти */
+const store = (() => { try { const k = "__t"; window.localStorage.setItem(k, "1"); window.localStorage.removeItem(k); return window.localStorage; }
+  catch (e) { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
 /* =====================================================================
    НАСТРОЙКИ ИГРЫ
    ===================================================================== */
@@ -619,13 +623,20 @@ function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 
 function fmtTime(ms) { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)} мин ${String(s % 60).padStart(2, "0")} с`; }
 const QMAP = Object.fromEntries(QUESTION_BANK.questions.map(q => [q.id, q]));
 const topicName = t => (QUESTION_BANK.topics.find(x => x.id === t) || {}).name || ("Тема " + t);
+function confirmBox(text, yes = "Да", no = "Отмена") {
+  return new Promise(res => { const o = document.createElement("div"); o.className = "overlay"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
+    o.innerHTML = `<div class="panel stack center"><p style="font-size:18px">${esc(text)}</p><div class="row c"><button class="btn-main" data-cf="1">${esc(yes)}</button><button class="btn-ghost" data-cf="0">${esc(no)}</button></div></div>`;
+    document.body.appendChild(o); o.querySelector("[data-cf='0']").focus();
+    o.addEventListener("click", e => { const b = e.target.closest("[data-cf]"); if (!b) return; e.stopPropagation(); o.remove(); res(b.dataset.cf === "1"); });
+    o.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); o.remove(); res(false); } }); });
+}
 function announce(t) { const l = $("#live"); l.textContent = ""; setTimeout(() => l.textContent = t, 30); }
 
 /* =====================================================================
    ЗВУК (Web Audio API, всё синтезируется)
    ===================================================================== */
 const Sound = {
-  ctx: null, muted: localStorage.getItem(CONFIG.muteKey) === "1",
+  ctx: null, muted: store.getItem(CONFIG.muteKey) === "1",
   init() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; } } if (this.ctx && this.ctx.state === "suspended") this.ctx.resume(); },
   tone(f, dur, type = "sine", vol = .18, delay = 0, f2) {
     if (this.muted) return; this.init(); const c = this.ctx; if (!c) return;
@@ -649,7 +660,7 @@ const Sound = {
   click() { this.tone(600, .04, "triangle", .06); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, .25, "triangle", .16, i * .13)); },
   lose() { [392, 330, 262, 196].forEach((f, i) => this.tone(f, .3, "sawtooth", .08, i * .18)); },
-  toggle() { this.muted = !this.muted; localStorage.setItem(CONFIG.muteKey, this.muted ? "1" : "0"); }
+  toggle() { this.muted = !this.muted; store.setItem(CONFIG.muteKey, this.muted ? "1" : "0"); }
 };
 
 /* =====================================================================
@@ -716,10 +727,10 @@ function newState(name, group) {
     lives: CONFIG.startLives, coins: 20, score: 0, streak: 0, bestStreak: 0, inv: { torch: 1, hourglass: 1, amulet: 0 }, amuletOn: false,
     sample, used: {}, answers: [], echo: [], attempts: [], run: null, screen: "map", finished: false, savedBoard: false, nextZone: null };
 }
-function save() { if (!S) return; try { localStorage.setItem(CONFIG.saveKey, JSON.stringify(S)); } catch (e) {} }
-function load() { try { const s = JSON.parse(localStorage.getItem(CONFIG.saveKey)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function clearSave() { localStorage.removeItem(CONFIG.saveKey); }
-function board() { try { return JSON.parse(localStorage.getItem(CONFIG.boardKey)) || []; } catch (e) { return []; } }
+function save() { if (!S) return; try { store.setItem(CONFIG.saveKey, JSON.stringify(S)); } catch (e) {} }
+function load() { try { const s = JSON.parse(store.getItem(CONFIG.saveKey)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
+function clearSave() { store.removeItem(CONFIG.saveKey); }
+function board() { try { return JSON.parse(store.getItem(CONFIG.boardKey)) || []; } catch (e) { return []; } }
 
 /* =====================================================================
    ВЫБОР ВОПРОСОВ
@@ -1264,7 +1275,7 @@ function reportText(r) {
 function screenFinal(fresh) {
   S.screen = "final"; const r = results();
   if (!S.savedBoard) { const b = board(); b.push({ name: S.name, group: S.group, score: S.score, pct: r.pct, grade: r.grade, date: new Date().toLocaleDateString("ru-RU") });
-    b.sort((a, c) => c.score - a.score); localStorage.setItem(CONFIG.boardKey, JSON.stringify(b.slice(0, 10))); S.savedBoard = true; }
+    b.sort((a, c) => c.score - a.score); store.setItem(CONFIG.boardKey, JSON.stringify(b.slice(0, 10))); S.savedBoard = true; }
   save();
   const totalStars = S.stars.reduce((a, b) => a + b, 0);
   render(`${topBar()}<div class="panel stack center card"><div style="font-size:60px" aria-hidden="true">🏛️</div>
@@ -1321,10 +1332,10 @@ document.addEventListener("click", e => {
     case "mute": Sound.toggle(); $$('[data-act="mute"]').forEach(b => b.textContent = Sound.muted ? "🔇" : "🔊"); if (!Sound.muted) Sound.click(); break;
     case "continue": { S = load(); if (!S) return screenStart(); if (S.finished) return screenFinal(); if (S.run) { if (S.run.phase === "intro") return startZone(S.run.zone); return nextStep(); }
       if (S.screen === "shop") return screenShop(); if (S.screen === "fail") { if (S.lives <= 0) S.lives = CONFIG.startLives; } return screenMap(); }
-    case "discard": if (confirm("Удалить сохранённую экспедицию и начать заново?")) { clearSave(); screenStart(); } break;
+    case "discard": confirmBox("Удалить сохранённую экспедицию и начать заново?").then(ok => { if (!ok) return;  clearSave(); screenStart();  }); break;
     case "rules": return screenRules("home"); case "rulesMap": return screenRules("toMap");
     case "board": return screenBoard("home"); case "boardMap": return screenBoard("toMap"); case "boardFinal": return screenBoard("results");
-    case "clearBoard": if (confirm("Очистить таблицу рекордов на этом устройстве?")) { localStorage.removeItem(CONFIG.boardKey); screenBoard("home"); } break;
+    case "clearBoard": confirmBox("Очистить таблицу рекордов на этом устройстве?").then(ok => { if (!ok) return;  store.removeItem(CONFIG.boardKey); screenBoard("home");  }); break;
     case "home": return S ? screenMap() : screenStart();
     case "toMap": pause(false); return screenMap();
     case "go": case "fight": case "scrollGo":
@@ -1334,13 +1345,13 @@ document.addEventListener("click", e => {
     case "resetPairs": T.links = {}; T.sel = null; drawPairs(); break;
     case "torch": case "hourglass": case "amulet": return useItem(a);
     case "pause": return pause(true); case "resume": return pause(false);
-    case "quitZone": if (confirm("Выйти на карту? Текущая попытка зоны будет прервана, данные ответы уже учтены в статистике.")) {
-      const R = S.run; S.attempts.push({ zone: R.zone, result: "quit", score: S.score - R.score0, correct: R.correct, total: R.total }); S.amuletOn = false; pause(false); screenMap(); } break;
+    case "quitZone": confirmBox("Выйти на карту? Текущая попытка зоны будет прервана, данные ответы уже учтены в статистике.").then(ok => { if (!ok) return; 
+      const R = S.run; S.attempts.push({ zone: R.zone, result: "quit", score: S.score - R.score0, correct: R.correct, total: R.total }); S.amuletOn = false; pause(false); screenMap();  }); break;
     case "retry": S.lives = CONFIG.startLives; return startZone(+t.dataset.z);
     case "shop": return screenShop();
     case "results": return screenFinal();
     case "copy": return copyReport();
-    case "newGame": if (confirm("Начать новую экспедицию? Результат сохранён в таблице рекордов.")) { clearSave(); screenStart(); } break;
+    case "newGame": confirmBox("Начать новую экспедицию? Результат сохранён в таблице рекордов.").then(ok => { if (!ok) return;  clearSave(); screenStart();  }); break;
   }
 });
 document.addEventListener("keydown", e => {
