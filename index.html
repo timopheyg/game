@@ -791,7 +791,7 @@ function screenStart() {
     ${saved && saved.finished ? `<div class="row"><button class="btn-gold" data-act="continue">📜 Последний результат: ${esc(saved.name)}</button></div>` : ""}
     <form id="startForm" class="stack" autocomplete="on">
       <div><label for="nm">Имя и фамилия</label><input type="text" id="nm" required maxlength="60" placeholder="Например: Анна Иванова" ${saved && !saved.finished ? "" : "autofocus"}></div>
-      <div><label for="gr">Группа / класс</label><input type="text" id="gr" required maxlength="30" placeholder="Например: 10Б"></div>
+      <div><label for="gr">Группа</label><input type="text" id="gr" required maxlength="30" placeholder="Например: ЭК-21"></div>
       <div class="row"><button class="btn-main grow" type="submit">🧭 Начать экспедицию</button></div>
     </form>
     <div class="row c"><button class="btn-small btn-ghost" data-act="rules">❓ Как играть</button><button class="btn-small btn-ghost" data-act="board">🏆 Рекорды</button></div>
