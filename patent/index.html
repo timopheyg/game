@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Патентный детектив: Дело об украденном изобретении</title>
+<style>
+:root{
+  --bg:#0b0d17; --bg2:#131735; --neon:#2ef2ff; --pink:#ff3fa4; --amber:#ffcf4a; --green:#39ff9a;
+  --paper:#f3e9d2; --paper2:#e8dab8; --ink:#2a2118; --red:#c8102e; --ok:#167a3e; --muted:#8b90b8;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;overflow-x:hidden}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  color:#e9ecff; background:var(--bg);
+  background-image:
+    radial-gradient(ellipse at 20% -10%, rgba(255,63,164,.22), transparent 55%),
+    radial-gradient(ellipse at 90% 110%, rgba(46,242,255,.18), transparent 55%),
+    linear-gradient(rgba(46,242,255,.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(46,242,255,.05) 1px, transparent 1px);
+  background-size:auto,auto,32px 32px,32px 32px;
+  background-attachment:fixed;
+  min-height:100vh; font-size:16px; line-height:1.4;
+  -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;cursor:pointer;color:inherit}
+#app{max-width:920px;margin:0 auto;padding:10px 12px 40px}
+.hidden{display:none!important}
+h1,h2,h3{margin:.2em 0}
+.mono{font-family:"Courier New",Courier,monospace}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.4em;
+  border:2px solid var(--neon);background:rgba(46,242,255,.08);color:#e9ffff;
+  padding:.7em 1.1em;border-radius:12px;font-weight:700;min-height:48px;
+  box-shadow:0 0 12px rgba(46,242,255,.25), inset 0 0 10px rgba(46,242,255,.12);
+  transition:transform .08s, background .2s;
+}
+.btn:hover{background:rgba(46,242,255,.18)}
+.btn:active{transform:scale(.97)}
+.btn.pink{border-color:var(--pink);background:rgba(255,63,164,.1);box-shadow:0 0 12px rgba(255,63,164,.3)}
+.btn.amber{border-color:var(--amber);background:rgba(255,207,74,.1);box-shadow:0 0 12px rgba(255,207,74,.25);color:#fff6d8}
+.btn.ghost{border-color:#4a4f7a;box-shadow:none;background:transparent}
+.btn.dark{border-color:var(--ink);color:var(--ink);background:rgba(0,0,0,.04);box-shadow:none}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.center{text-align:center}
+.grow{flex:1}
+
+/* ---------- paper ---------- */
+.paper{
+  background:var(--paper);color:var(--ink);border-radius:6px;
+  background-image:linear-gradient(transparent 27px, rgba(42,33,24,.07) 28px);
+  background-size:100% 28px;
+  box-shadow:0 8px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.2);
+  position:relative;
+}
+.folder{position:relative;padding-top:18px}
+.folder::before{content:"";position:absolute;top:0;left:18px;width:120px;height:22px;background:var(--paper2);border-radius:8px 8px 0 0}
+
+/* ---------- stamps ---------- */
+.stamp{
+  display:inline-block;color:var(--red);border:4px double var(--red);border-radius:8px;
+  padding:.15em .5em;font-family:"Courier New",monospace;font-weight:900;letter-spacing:.08em;
+  text-transform:uppercase;transform:rotate(-10deg);opacity:.88;mix-blend-mode:multiply;
+}
+.stamp.green{color:var(--ok);border-color:var(--ok)}
+.stamp.big{font-size:clamp(28px,7vw,54px)}
+.stamp-in{animation:stampIn .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stampIn{0%{transform:scale(3) rotate(-25deg);opacity:0}100%{transform:scale(1) rotate(-10deg);opacity:.88}}
+
+/* ---------- HUD ---------- */
+.hud{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  background:rgba(11,13,23,.88);backdrop-filter:blur(6px);
+  border:1px solid rgba(46,242,255,.3);border-radius:12px;padding:6px 10px;margin-bottom:10px;
+}
+.lives{display:flex;gap:2px}
+.life{width:26px;height:30px;transition:transform .3s, opacity .3s, filter .3s}
+.life.lost{opacity:.22;filter:grayscale(1)}
+.life.tear{animation:tear .7s ease both}
+@keyframes tear{0%{transform:none}30%{transform:rotate(-18deg) scale(1.3)}60%{transform:rotate(14deg) translateY(4px)}100%{transform:translateY(10px) rotate(25deg);opacity:.22;filter:grayscale(1)}}
+.score{font-family:"Courier New",monospace;font-weight:900;color:var(--amber);font-size:18px;text-shadow:0 0 8px rgba(255,207,74,.6)}
+.flame{color:#ff8a3d;font-weight:900;text-shadow:0 0 10px #ff5a00}
+.flame.on{animation:flick .5s infinite alternate}
+@keyframes flick{to{transform:scale(1.15) rotate(3deg)}}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--pink);color:#ffc2e2}
+.badge.exam{border-color:var(--amber);color:var(--amber)}
+.iconbtn{background:none;border:1px solid #4a4f7a;border-radius:10px;min-width:40px;min-height:40px;font-size:18px}
+.hud .lvlname{font-size:13px;color:var(--muted);flex-basis:100%;order:9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- NPC ---------- */
+.npc{display:flex;gap:12px;align-items:flex-start;margin:6px 0 12px}
+.avatar{
+  flex:0 0 auto;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:38px;
+  background:radial-gradient(circle at 30% 30%, #2a2f66, #0d0f22);border:2px solid var(--neon);
+  box-shadow:0 0 16px rgba(46,242,255,.5);
+}
+.avatar.small{width:56px;height:56px;font-size:28px}
+.avatar.boss{border-color:var(--pink);box-shadow:0 0 22px rgba(255,63,164,.7)}
+.avatar.hit{animation:hit .4s}
+@keyframes hit{25%{transform:translateX(-8px) rotate(-8deg);filter:brightness(2)}75%{transform:translateX(8px) rotate(8deg)}}
+.bubble{
+  position:relative;background:#1b1f45;border:1px solid rgba(46,242,255,.45);border-radius:14px;
+  padding:10px 12px;flex:1;min-height:48px;
+}
+.bubble .who{font-size:12px;color:var(--neon);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.bubble.boss{border-color:rgba(255,63,164,.6)}
+.bossbar{margin:-4px 0 12px;background:#2a0f1f;border:1px solid var(--pink);border-radius:8px;height:18px;position:relative;overflow:hidden}
+.bossbar > i{display:block;height:100%;background:linear-gradient(90deg,#ff3fa4,#ff8a3d);transition:width .5s}
+.bossbar > span{position:absolute;inset:0;font-size:11px;display:grid;place-items:center;font-weight:700;letter-spacing:.05em}
+
+/* ---------- question ---------- */
+.qcard{padding:16px 16px 18px}
+.qmeta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#6b5b45;font-family:"Courier New",monospace;font-weight:700;flex-wrap:wrap}
+.qtext{font-size:clamp(18px,2.6vw,24px);line-height:1.3;margin:10px 0 14px}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#cdbf9f;border:1px solid #9c8b68}
+.dot.ok{background:var(--ok)} .dot.bad{background:var(--red)} .dot.cur{background:#3b6cff}
+.timer{height:10px;border-radius:6px;background:#d8cba9;overflow:hidden;margin:8px 0 2px;position:relative}
+.timer i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#eab308,#dc2626);background-size:300% 100%;transition:width .1s linear}
+.tnum{font-family:"Courier New",monospace;font-weight:900;font-size:14px}
+.tnum.low{color:var(--red);animation:flick .3s infinite alternate}
+.opts{display:grid;gap:8px}
+.opt{
+  text-align:left;border:2px solid #9c8b68;background:#fbf5e6;color:var(--ink);border-radius:10px;
+  padding:.7em .9em;min-height:50px;font-weight:600;display:flex;gap:.6em;align-items:center;
+  transition:background .15s, transform .08s, border-color .15s;
+}
+.opt:hover:not(:disabled){background:#fff;border-color:var(--ink)}
+.opt:active:not(:disabled){transform:scale(.99)}
+.opt .k{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:13px;font-weight:900}
+.opt.sel{background:#dfe9ff;border-color:#3b6cff}
+.opt.sel .k{background:#3b6cff;color:#fff;border-color:#3b6cff}
+.opt.right{background:#d6f5df;border-color:var(--ok)}
+.opt.wrong{background:#fbd5d9;border-color:var(--red);text-decoration:line-through}
+.opt.gone{visibility:hidden}
+.opt:disabled{cursor:default}
+.opts.num{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.opts.num .opt{justify-content:center;font-size:20px;font-family:"Courier New",monospace;font-weight:900;min-height:64px}
+.opts.num .opt .k{display:none}
+.tf{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tfbtn{min-height:84px;border-radius:12px;border:3px dashed;font-weight:900;font-size:clamp(16px,3.5vw,22px);font-family:"Courier New",monospace;letter-spacing:.05em;background:#fbf5e6}
+.tfbtn.yes{color:var(--ok);border-color:var(--ok)}
+.tfbtn.no{color:var(--red);border-color:var(--red)}
+.tfbtn:disabled{opacity:.5}
+.tfbtn.right{opacity:1;background:#d6f5df}
+.tfbtn.wrong{opacity:1;background:#fbd5d9}
+.statement{font-style:italic;border-left:4px solid #9c8b68;padding:.3em .8em;background:rgba(255,255,255,.4)}
+.stamp-on-card{position:absolute;right:14px;top:40px;pointer-events:none;font-size:clamp(20px,5vw,32px)}
+.hintbox{background:#fff7d1;border:1px dashed #b38f00;border-radius:8px;padding:8px 10px;margin:0 0 12px;font-size:14px}
+
+/* match */
+.pool{min-height:56px;border:2px dashed #9c8b68;border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;background:rgba(255,255,255,.35)}
+.pool.empty::after{content:"Все дела разнесены ✔";color:#6b5b45;font-size:14px;align-self:center}
+.chip,.oitem{scroll-margin-top:120px}
+.chip{
+  background:#fffaf0;border:2px solid #6b5b45;border-radius:8px;padding:.45em .6em;font-size:14px;font-weight:600;
+  touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;max-width:100%;color:var(--ink);text-align:left;
+  box-shadow:2px 2px 0 rgba(0,0,0,.15)
+}
+.chip::before{content:"📄 "}
+.chip.sel{border-color:#3b6cff;background:#dfe9ff;box-shadow:0 0 0 3px rgba(59,108,255,.3)}
+.chip.right{border-color:var(--ok);background:#d6f5df}
+.chip.wrong{border-color:var(--red);background:#fbd5d9}
+.chip.ghost{position:fixed;z-index:999;pointer-events:none;opacity:.9;transform:rotate(-3deg);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.bins{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.bin{border:2px solid #2a2118;border-radius:10px;min-height:92px;padding:6px;background:#efe2c2;display:flex;flex-direction:column;gap:5px;transition:background .15s}
+.bin h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.04em;display:flex;gap:4px;align-items:center}
+.bin.over,.bin.target{background:#d9ecff;border-color:#3b6cff}
+.bin .fix{font-size:12px;color:var(--ok);font-weight:700}
+
+/* order */
+.olist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.oitem{display:flex;align-items:center;gap:6px;background:#fffaf0;border:2px solid #6b5b45;border-radius:10px;padding:4px 6px;user-select:none;-webkit-user-select:none}
+.oitem.dragging{opacity:.6;border-color:#3b6cff;background:#dfe9ff}
+.oitem.right{border-color:var(--ok);background:#d6f5df}
+.oitem.wrong{border-color:var(--red);background:#fbd5d9}
+.grip{touch-action:none;cursor:grab;font-size:20px;padding:6px 8px;color:#6b5b45;background:none;border:none}
+.oitem .n{font-family:"Courier New",monospace;font-weight:900;width:22px}
+.oitem .t{flex:1;font-weight:600;font-size:15px}
+.mv{width:38px;height:38px;border-radius:8px;border:1px solid #9c8b68;background:#f3e9d2;color:var(--ink);font-size:14px}
+
+/* bonuses */
+.bonuses{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.bonus{font-size:13px;border:1px dashed var(--amber);color:#fff2c4;background:rgba(255,207,74,.08);border-radius:10px;padding:6px 10px;min-height:40px}
+.bonus b{color:var(--amber)}
+.bonus:disabled{opacity:.35}
+
+/* feedback */
+.feedback{margin-top:12px;padding:14px 16px;border-left:8px solid var(--ok);animation:slideUp .35s ease both}
+.feedback.bad{border-left-color:var(--red)}
+.fbhead{font-weight:900;font-size:18px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fbhead .pts{font-family:"Courier New",monospace;color:#8a5a00}
+.case{background:#fffdf6;border:1px solid #cdbf9f;border-radius:8px;padding:8px 10px;margin:8px 0 12px}
+.case b{display:block;margin-bottom:2px}
+.quip{font-style:italic;color:#5a4a33;margin:6px 0}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}}
+
+/* map */
+.mapgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:12px}
+.tab{
+  position:relative;text-align:left;border-radius:10px;padding:12px;min-height:130px;border:2px solid #6b5b45;
+  background:var(--paper);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;gap:4px;
+  box-shadow:0 6px 18px rgba(0,0,0,.45)
+}
+.tab .num{font-family:"Courier New",monospace;font-weight:900;font-size:12px;color:#6b5b45}
+.tab .ttl{font-weight:900;font-size:16px}
+.tab .sub{font-size:13px;color:#5a4a33}
+.tab .ic{position:absolute;right:8px;top:6px;font-size:30px;opacity:.9}
+.tab.locked{filter:grayscale(1) brightness(.55);cursor:not-allowed}
+.tab.open{border-color:var(--neon);box-shadow:0 0 0 2px var(--neon),0 0 24px rgba(46,242,255,.6);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 2px var(--neon),0 0 8px rgba(46,242,255,.3)}}
+.tab .stamp{position:absolute;right:6px;bottom:10px;font-size:15px}
+.tab.boss{border-color:var(--pink)}
+.stars{color:#c58a00;letter-spacing:2px;font-size:18px}
+
+/* screens */
+.screen-title{font-size:clamp(30px,7vw,60px);font-weight:900;line-height:1;letter-spacing:.02em;
+  background:linear-gradient(90deg,var(--neon),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 12px rgba(46,242,255,.35));margin:16px 0 4px}
+.subtitle{color:var(--amber);font-family:"Courier New",monospace;font-weight:700;letter-spacing:.06em}
+.panel{background:rgba(19,23,53,.85);border:1px solid rgba(46,242,255,.35);border-radius:var(--radius);padding:14px;margin:12px 0}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mode{border:2px solid var(--neon);border-radius:14px;padding:14px;background:rgba(46,242,255,.06);text-align:left;display:flex;flex-direction:column;gap:6px}
+.mode.exam{border-color:var(--amber);background:rgba(255,207,74,.06)}
+.mode h3{margin:0}
+.mode ul{margin:0;padding-left:18px;font-size:14px;color:#c9cdf0}
+label.f{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
+input.in{width:100%;font:inherit;padding:.7em .8em;border-radius:10px;border:1px solid #4a4f7a;background:#0f1230;color:#fff;min-height:48px}
+input.in:focus{outline:2px solid var(--neon)}
+.err{color:#ff8fa6;font-size:14px;min-height:1.2em}
+.thermos{font-size:54px;filter:drop-shadow(0 0 10px rgba(46,242,255,.6))}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(3,4,10,.78);z-index:100;display:grid;place-items:center;padding:16px}
+.modal .box{max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:18px}
+
+/* big result screens */
+.big{padding:22px 18px;text-align:center;overflow:hidden}
+.big .stamp.big{font-size:clamp(24px,7vw,48px);max-width:92%}
+.big .stamp{margin:10px 0}
+
+/* final document */
+.doc{padding:22px clamp(14px,4vw,40px);font-family:"Courier New",Courier,monospace;background-image:none}
+.doc h2{text-align:center;font-size:clamp(18px,3.5vw,26px)}
+.doc .hdr{text-align:center;font-size:12px;letter-spacing:.1em}
+.doc table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+.doc td,.doc th{border:1px solid #9c8b68;padding:5px 6px;vertical-align:top;text-align:left}
+.doc th{background:#e8dab8}
+.grade{font-size:56px;font-weight:900;color:var(--red);line-height:1}
+.seal{position:absolute;right:clamp(10px,4vw,40px);top:110px;width:120px;height:120px;border-radius:50%;border:4px double var(--red);color:var(--red);
+  display:grid;place-items:center;text-align:center;font-size:11px;font-weight:900;transform:rotate(-14deg);opacity:.8;padding:10px;mix-blend-mode:multiply}
+.sig{display:flex;justify-content:space-between;gap:12px;margin-top:20px;flex-wrap:wrap}
+.lb td,.lb th{padding:6px;border-bottom:1px solid #2c3160;text-align:left;font-size:14px}
+.lb{width:100%;border-collapse:collapse}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;border:1px solid var(--neon);padding:10px 16px;border-radius:10px;z-index:200;animation:slideUp .3s}
+
+/* boss arrest */
+.arrest{font-size:80px;display:inline-block;animation:arrest 1.4s ease both}
+@keyframes arrest{0%{transform:scale(1)}40%{transform:scale(1.2) rotate(-10deg)}100%{transform:scale(.8) rotate(0);filter:grayscale(1)}}
+.bars{font-size:60px;letter-spacing:-10px}
+.rain{position:fixed;top:-40px;font-size:26px;z-index:150;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+
+.exam-lock{user-select:none;-webkit-user-select:none}
+
+@media (max-width:480px){
+  #app{padding:6px 8px 30px}
+  .avatar{width:56px;height:56px;font-size:30px}
+  .qcard{padding:12px}
+  .life{width:20px;height:24px}
+  .hud{gap:6px;padding:4px 8px}
+  .hud .score{font-size:16px}
+  .hud .badge{font-size:10px;padding:1px 6px}
+  .hud .iconbtn{min-width:36px;min-height:36px;font-size:16px}
+  .hud .lvlname{font-size:12px}
+  .seal{position:static;margin:10px auto}
+  .tf{grid-template-columns:1fr 1fr}
+  .bins{grid-template-columns:1fr 1fr}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+@media print{
+  body{background:#fff!important;color:#000}
+  .noprint,.hud{display:none!important}
+  #app{max-width:none;padding:0}
+  .doc{box-shadow:none;background:#fff}
+  .modal{display:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* =====================================================================
+   БАНК ВОПРОСОВ
+   Чтобы сделать игру по другой теме, достаточно заменить этот массив
+   (и, при желании, тексты уровней в массиве LEVELS ниже).
+
+   Формат вопроса:
+   { level, type, question, options, correct, explanation, difficulty, hint? }
+
+   level       — номер уровня 0..8 (см. LEVELS)
+   difficulty  — 1 (лёгкий) .. 3 (сложный); в режиме «Расследование» вопросы
+                 уровня идут от лёгких к сложным, в «Экзамене» — случайно
+   explanation — карточка «Из материалов дела» (1–2 предложения из лекции)
+   hint        — необязательная подсказка для бонуса «Экспертиза»; если её нет,
+                 подсказка строится из explanation, в котором прячутся ответ и числа
+
+   Типы (type):
+   "single" — один верный.        options: [..], correct: индекс верного
+   "number" — числовая ловушка.   то же, что single, крупные плитки
+   "odd"    — найди лишнее.       то же, что single; correct — индекс «лишнего»
+   "multi"  — несколько верных.   options: [..], correct: [индексы верных]
+   "tf"     — подлинник/подделка. question — утверждение, options не нужны,
+                                  correct: true (верно) / false (неверно)
+   "match"  — разнести по кабинетам. options: [дела], correct: [кабинет для
+                                  каждого дела]; bins (необяз.) — список кабинетов
+   "order"  — хронология.         options: события В ПРАВИЛЬНОМ ПОРЯДКЕ,
+                                  игра сама их перемешает; correct не нужен
+   ===================================================================== */
+const QUESTIONS = [
+/* ---------- 0. Приёмная (обучение) ---------- */
+{level:0,type:"single",difficulty:1,
+ question:"Начнём с простого. Как расшифровывается НЦИС?",
+ options:["Национальный центр интеллектуальной собственности","Национальный комитет инновационной стратегии","Независимый центр изобретений и стандартов","Научный центр информационной статистики"],
+ correct:0,
+ explanation:"Национальный центр интеллектуальной собственности (НЦИС) — организация, непосредственно обеспечивающая охрану прав на объекты интеллектуальной собственности и выполняющая функции патентного органа."},
+{level:0,type:"single",difficulty:1,
+ question:"Как расшифровывается ГКНТ?",
+ options:["Государственный комитет по науке и технологиям","Государственная комиссия по налогам и таможне","Главный комитет научно-технической тематики","Государственный контроль новых технологий"],
+ correct:0,
+ explanation:"Государственный комитет по науке и технологиям (ГКНТ) — республиканский орган государственного управления, обеспечивающий реализацию государственной политики в области охраны прав на ОИС."},
+{level:0,type:"single",difficulty:1,
+ question:"На базе какой организации действует патентный фонд?",
+ options:["Республиканской научно-технической библиотеки","Министерства антимонопольного регулирования и торговли","Государственного таможенного комитета","Верховного Суда"],
+ correct:0,
+ explanation:"Среди основных институтов системы управления ИС назван патентный фонд на базе Республиканской научно-технической библиотеки."},
+{level:0,type:"single",difficulty:1,
+ question:"Что означает аббревиатура МАРТ?",
+ options:["Министерство антимонопольного регулирования и торговли","Министерство авторских прав и технологий","Межведомственный арбитраж по товарным знакам","Министерство архитектуры, ремонта и транспорта"],
+ correct:0,
+ explanation:"Министерство антимонопольного регулирования и торговли (МАРТ) осуществляет контроль за соблюдением антимонопольного законодательства, в том числе в сфере недобросовестной конкуренции."},
+{level:0,type:"single",difficulty:1,
+ question:"Как расшифровывается БОИР?",
+ options:["Белорусское общество изобретателей и рационализаторов","Белорусский отдел инновационного развития","Бюро оценки интеллектуальных ресурсов","Белорусское объединение инженеров-реставраторов"],
+ correct:0,
+ explanation:"Белорусское общество изобретателей и рационализаторов (БОИР) — республиканское общественное объединение, действует с 1990 года."},
+
+/* ---------- 1. ГКНТ «Штаб» ---------- */
+{level:1,type:"single",difficulty:1,
+ question:"Каким постановлением Совета Министров утверждено Положение о ГКНТ?",
+ options:["от 15.03.2004 № 282","от 31.05.2004 № 641","от 24.08.2020 № 499","от 24.11.2021 № 672"],
+ correct:0,
+ explanation:"Положение о комитете утверждено постановлением Совета Министров от 15.03.2004 № 282 (действует в редакции от 18.09.2025 № 513)."},
+{level:1,type:"single",difficulty:2,
+ question:"В какой редакции действует Положение о ГКНТ?",
+ options:["от 18.09.2025 № 513","от 27.06.2024 № 266","от 22.12.2009 № 1679","от 11.03.2024 № 359-З"],
+ correct:0,
+ explanation:"Положение о ГКНТ утверждено постановлением № 282 от 15.03.2004 и действует в редакции от 18.09.2025 № 513."},
+{level:1,type:"single",difficulty:2,
+ question:"Чем утверждена Стратегия Республики Беларусь в сфере интеллектуальной собственности до 2030 года?",
+ options:["Постановлением Совета Министров от 24.11.2021 № 672","Постановлением Совета Министров от 15.03.2004 № 282","Указом Президента от 13.10.2006 № 615","Законом от 12.12.2013 № 94-З"],
+ correct:0,
+ explanation:"Стратегия Республики Беларусь в сфере интеллектуальной собственности до 2030 года утверждена постановлением Совета Министров от 24.11.2021 № 672."},
+{level:1,type:"single",difficulty:1,
+ question:"Какие ОРГАНИЗАЦИОННЫЕ СТРУКТУРЫ названы в Стратегии в сфере ИС до 2030 года?",
+ options:["ГКНТ и НЦИС","РНТБ и БОИР","МАРТ и таможенные органы","Судебная коллегия и Апелляционный совет"],
+ correct:0,
+ explanation:"В Стратегии до 2030 года: организационные структуры — ГКНТ и НЦИС; специальные институты — судебная коллегия по делам ИС Верховного Суда, РНТБ, патентные поверенные, оценщики."},
+{level:1,type:"single",difficulty:2,
+ question:"Что относится к СПЕЦИАЛЬНЫМ ИНСТИТУТАМ по Стратегии до 2030 года?",
+ options:["Судебная коллегия по делам ИС Верховного Суда, РНТБ, патентные поверенные, оценщики","ГКНТ и НЦИС","МАРТ, органы внутренних дел, таможенные органы","БОИР и творческие союзы"],
+ correct:0,
+ explanation:"Специальные институты по Стратегии — судебная коллегия по делам ИС Верховного Суда, РНТБ, патентные поверенные, оценщики."},
+{level:1,type:"single",difficulty:2,
+ question:"Развитие чего на базе НЦИС предусматривает Стратегия до 2030 года?",
+ options:["«Биржи интеллектуальной собственности»","«Фонда поддержки изобретателей»","«Патентного банка ЕАЭС»","«Национального таможенного реестра»"],
+ correct:0,
+ explanation:"Стратегией также предусматривается развитие «Биржи интеллектуальной собственности» на базе НЦИС."},
+{level:1,type:"single",difficulty:1,
+ question:"Как в лекции определяется ГКНТ?",
+ options:["Республиканский орган государственного управления, обеспечивающий реализацию государственной политики в области охраны прав на ОИС","Организация, выполняющая функции патентного органа","Республиканское общественное объединение изобретателей","Единственное общедоступное государственное хранилище патентных документов"],
+ correct:0,
+ explanation:"ГКНТ — республиканский орган государственного управления, обеспечивающий реализацию государственной политики в области охраны прав на объекты интеллектуальной собственности."},
+{level:1,type:"odd",difficulty:2,
+ question:"Найди лишнее: какое полномочие НЕ входит в перечень полномочий ГКНТ?",
+ options:["Координирует деятельность республиканских органов госуправления и организаций в сфере охраны прав на ОИС","Обеспечивает контроль за исполнением законодательства по вопросам охраны прав на ОИС","Вносит в Совет Министров предложения по правовому и экономическому регулированию в сфере ОИС","Аттестует и регистрирует патентных поверенных, ведёт их госреестр"],
+ correct:3,
+ explanation:"Аттестация и регистрация патентных поверенных, ведение их государственного реестра — функция НЦИС. ГКНТ координирует, контролирует, вносит предложения в Совмин и заключает международные соглашения."},
+{level:1,type:"odd",difficulty:2,
+ question:"Найди лишнее: что НЕ названо среди основных институтов системы управления ИС?",
+ options:["Государственный комитет по науке и технологиям","Патентный фонд на базе РНТБ","Оценщики объектов интеллектуальной собственности","Министерство антимонопольного регулирования и торговли"],
+ correct:3,
+ explanation:"Основные институты: ГКНТ, судебная коллегия по делам ИС Верховного Суда, НЦИС, патентный фонд на базе РНТБ, патентные поверенные, оценщики, отраслевые службы. МАРТ — неспециализированный орган."},
+{level:1,type:"single",difficulty:2,
+ question:"Кто, по Положению о комитете, проводит переговоры и заключает международные соглашения с органами иностранных государств в сфере охраны прав на ОИС?",
+ options:["ГКНТ","РНТБ","МАРТ","БОИР"],
+ correct:0,
+ explanation:"ГКНТ в порядке, предусмотренном законодательством, проводит переговоры и заключает международные соглашения с соответствующими органами иностранных государств и международными организациями."},
+
+/* ---------- 2. НЦИС «Патентная крепость» ---------- */
+{level:2,type:"single",difficulty:1,
+ question:"Кому подчиняется НЦИС?",
+ options:["ГКНТ","Верховному Суду","МАРТ","Государственному таможенному комитету"],
+ correct:0,
+ explanation:"НЦИС — организация, выполняющая функции патентного органа. Подчиняется ГКНТ."},
+{level:2,type:"single",difficulty:2,
+ question:"Каким постановлением Совета Министров утверждено Положение о НЦИС?",
+ options:["от 31.05.2004 № 641","от 15.03.2004 № 282","от 24.08.2020 № 499","от 11.03.1998 № 379"],
+ correct:0,
+ explanation:"Положение о НЦИС утверждено постановлением Совета Министров от 31.05.2004 № 641."},
+{level:2,type:"single",difficulty:1,
+ question:"Какой организацией является НЦИС?",
+ options:["Непосредственно обеспечивает охрану прав на ОИС и выполняет функции патентного органа","Рассматривает споры об ИС как специализированная судебная коллегия","Ведёт национальный таможенный реестр ОИС","Является общественным объединением изобретателей"],
+ correct:0,
+ explanation:"НЦИС — организация, непосредственно обеспечивающая охрану прав на объекты интеллектуальной собственности и выполняющая функции патентного органа."},
+{level:2,type:"single",difficulty:3,
+ question:"Какой термин ИСКЛЮЧЁН из действующей редакции Положения о НЦИС?",
+ options:["«сборы» — теперь речь только о патентных пошлинах","«пошлины» — теперь речь только о сборах","«охранные документы»","«лицензионные договоры»"],
+ correct:0,
+ explanation:"В действующей редакции Положения термин «сборы» исключён — речь идёт только о патентных пошлинах."},
+{level:2,type:"single",difficulty:3,
+ question:"Какая функция НЦИС названа новеллой действующей редакции Положения?",
+ options:["Контроль за соблюдением законодательства об оценке стоимости объектов гражданских прав","Издание официальных бюллетеней","Ведение государственных реестров","Международный обмен патентной документацией"],
+ correct:0,
+ explanation:"Контроль за соблюдением законодательства об оценке стоимости объектов гражданских прав — новелла действующей редакции Положения о НЦИС."},
+{level:2,type:"single",difficulty:2,
+ question:"Какую роль НЦИС играет в отношении патентных пошлин?",
+ options:["Разрабатывает предложения о видах, размерах и сроках уплаты, основаниях освобождения и контролирует правильность уплаты","Устанавливает размер пошлин своим решением без согласований","Собирает пошлины только за таможенный реестр","Пошлины — компетенция МАРТ"],
+ correct:0,
+ explanation:"НЦИС разрабатывает предложения о видах, размерах и сроках уплаты патентных пошлин, об основаниях освобождения от их уплаты и контролирует правильность уплаты."},
+{level:2,type:"single",difficulty:1,
+ question:"Кто ведёт государственный реестр патентных поверенных?",
+ options:["НЦИС","ГКНТ","БОИР","РНТБ"],
+ correct:0,
+ explanation:"Функция НЦИС — аттестация и регистрация патентных поверенных, контроль за их деятельностью, ведение государственного реестра патентных поверенных."},
+{level:2,type:"single",difficulty:2,
+ question:"Какие договоры регистрирует НЦИС?",
+ options:["Лицензионные договоры, договоры уступки, залога прав на ОИС и иные договоры, подлежащие регистрации","Трудовые договоры с изобретателями","Договоры страхования ответственности для таможенного реестра","Договоры поставки товаров с товарными знаками"],
+ correct:0,
+ explanation:"НЦИС регистрирует лицензионные договоры, договоры уступки, договоры залога прав на ОИС и иные договоры, подлежащие регистрации, и ведёт соответствующий реестр."},
+{level:2,type:"single",difficulty:1,
+ question:"Кто организует рассмотрение Апелляционным советом жалоб, возражений и заявлений?",
+ options:["НЦИС","ГКНТ","Верховный Суд","МАРТ"],
+ correct:0,
+ explanation:"Среди функций НЦИС — организация рассмотрения Апелляционным советом жалоб, возражений и заявлений."},
+{level:2,type:"single",difficulty:2,
+ question:"В какой международной организации, прямо названной в лекции, НЦИС представляет Республику Беларусь?",
+ options:["Всемирной организации интеллектуальной собственности","Всемирной торговой организации","Европейском патентном ведомстве","Евразийской экономической комиссии"],
+ correct:0,
+ explanation:"НЦИС осуществляет представление Республики Беларусь во Всемирной организации интеллектуальной собственности и других международных организациях; международный обмен патентной документацией."},
+{level:2,type:"odd",difficulty:2,
+ question:"Найди лишнее: что в функциях НЦИС НЕ отнесено к объектам ПРОМЫШЛЕННОЙ собственности?",
+ options:["Изобретения","Сорта растений","Топологии интегральных микросхем","Объекты авторского права"],
+ correct:3,
+ explanation:"Объекты промышленной собственности: изобретения, полезные модели, промышленные образцы, товарные знаки, знаки обслуживания, географические указания, топологии ИМС, сорта растений. Объекты авторского права и смежных прав названы отдельно."},
+{level:2,type:"single",difficulty:2,
+ question:"Что из перечисленного относится к ЗАДАЧАМ НЦИС?",
+ options:["Обеспечение реализации законодательства в области коллективного управления имущественными правами","Рассмотрение дел по ст. 10.15 КоАП","Приостановление выпуска товаров при признаках нарушения","Установление факта нарушения антимонопольного законодательства"],
+ correct:0,
+ explanation:"Задачи НЦИС включают обеспечение реализации законодательства в области коллективного управления имущественными правами, информационную и издательскую деятельность, подготовку специалистов и др."},
+{level:2,type:"single",difficulty:2,
+ question:"Чьи государственные секреты обязан защищать НЦИС?",
+ options:["Содержащиеся в заявках на секретные изобретения, полезные модели, промышленные образцы","Содержащиеся в таможенных декларациях","Содержащиеся в материалах Комиссии МАРТ","Содержащиеся в отчётах об оценке"],
+ correct:0,
+ explanation:"НЦИС обеспечивает защиту государственных секретов, содержащихся в заявках на секретные изобретения, полезные модели, промышленные образцы."},
+
+/* ---------- 3. Апелляционный совет «Зал споров» ---------- */
+{level:3,type:"number",difficulty:2,
+ question:"В течение какого срока ЖАЛОБЫ рассматриваются на заседании коллегии Апелляционного совета?",
+ options:["1 месяц","2 месяца","6 месяцев","5 рабочих дней"],
+ correct:0,
+ explanation:"Жалобы рассматриваются на заседании коллегии в течение одного месяца, возражения и заявления — в течение шести месяцев с даты поступления."},
+{level:3,type:"number",difficulty:2,
+ question:"В течение какого срока рассматриваются ВОЗРАЖЕНИЯ и ЗАЯВЛЕНИЯ?",
+ options:["6 месяцев","1 месяц","2 месяца","10 рабочих дней"],
+ correct:0,
+ explanation:"Возражения и заявления рассматриваются в течение шести месяцев с даты поступления."},
+{level:3,type:"number",difficulty:3,
+ question:"За какой срок с даты принятия решения по ЖАЛОБЕ готовится мотивированное решение?",
+ options:["5 рабочих дней","10 рабочих дней","1 месяц","2 месяца"],
+ correct:0,
+ explanation:"В течение пяти рабочих дней с даты принятия решения по жалобе (двух месяцев — по возражению или заявлению) подготавливается мотивированное решение."},
+{level:3,type:"number",difficulty:3,
+ question:"За какой срок готовится мотивированное решение по ВОЗРАЖЕНИЮ или ЗАЯВЛЕНИЮ?",
+ options:["2 месяца","5 рабочих дней","1 месяц","6 месяцев"],
+ correct:0,
+ explanation:"Мотивированное решение по возражению или заявлению подготавливается в течение двух месяцев; копия направляется участникам."},
+{level:3,type:"number",difficulty:2,
+ question:"На какой срок может быть приостановлено рассмотрение на период медиации?",
+ options:["до 6 месяцев","до 1 месяца","до 2 месяцев","до 10 рабочих дней"],
+ correct:0,
+ explanation:"Рассмотрение может быть приостановлено на период проведения медиации — до шести месяцев."},
+{level:3,type:"single",difficulty:2,
+ question:"Куда и в какой срок обжалуется решение Апелляционного совета?",
+ options:["В судебную коллегию по делам ИС Верховного Суда — в течение 6 месяцев","В ГКНТ — в течение 1 месяца","В МАРТ — в течение 2 месяцев","В районный суд — в течение 10 рабочих дней"],
+ correct:0,
+ explanation:"Решение совета обжалуется в судебную коллегию по делам интеллектуальной собственности Верховного Суда в течение шести месяцев."},
+{level:3,type:"single",difficulty:2,
+ question:"Каким постановлением Совета Министров установлен порядок работы Апелляционного совета?",
+ options:["от 24.08.2020 № 499","от 22.12.2009 № 1679","от 31.05.2004 № 641","от 24.11.2021 № 672"],
+ correct:0,
+ explanation:"Порядок работы совета установлен постановлением Совета Министров от 24.08.2020 № 499 (взамен ранее действовавшего постановления № 1679 от 22.12.2009)."},
+{level:3,type:"single",difficulty:1,
+ question:"При каком органе действует Апелляционный совет?",
+ options:["При НЦИС (патентном органе)","При ГКНТ","При Верховном Суде","При МАРТ"],
+ correct:0,
+ explanation:"При НЦИС действует Апелляционный совет — специализированный орган досудебного урегулирования споров."},
+{level:3,type:"tf",difficulty:2,
+ question:"Порядок работы Апелляционного совета сейчас определяется постановлением Совета Министров № 1679 от 22.12.2009.",
+ correct:false,
+ explanation:"Подделка! Постановление № 1679 от 22.12.2009 заменено: сейчас действует постановление Совета Министров от 24.08.2020 № 499."},
+{level:3,type:"tf",difficulty:1,
+ question:"Апелляционный совет — специализированный орган досудебного урегулирования споров по вопросам охраноспособности объектов промышленной собственности.",
+ correct:true,
+ explanation:"Подлинник. Именно так Апелляционный совет при патентном органе определяется в лекции."},
+{level:3,type:"tf",difficulty:2,
+ question:"Жалобы на решения об отказе в предоставлении права пользования зарегистрированным географическим указанием рассматривает Апелляционный совет.",
+ correct:true,
+ explanation:"Подлинник. Совет рассматривает жалобы на решения экспертиз, а также на решения об отказе в предоставлении права пользования зарегистрированным географическим указанием."},
+{level:3,type:"tf",difficulty:3,
+ question:"Жалобы рассматриваются в течение шести месяцев, а возражения — в течение одного месяца.",
+ correct:false,
+ explanation:"Подделка: сроки перепутаны. Жалобы — в течение одного месяца, возражения и заявления — в течение шести месяцев."},
+{level:3,type:"multi",difficulty:3,
+ question:"Отметь ВСЕ, что Апелляционный совет рассматривает как ВОЗРАЖЕНИЯ.",
+ options:["Против выдачи патента на изобретение","Против предоставления правовой охраны товарному знаку (в т.ч. товарному знаку ЕАЭС)","Против регистрации географического указания","О признании товарного знака общеизвестным","На решение предварительной экспертизы"],
+ correct:[0,1,2],
+ explanation:"Возражения — против выдачи патента, предоставления охраны товарному знаку (в т.ч. ЕАЭС), регистрации ГУ. «О признании ТЗ общеизвестным» — это заявление, а на решение экспертизы подаётся жалоба."},
+{level:3,type:"multi",difficulty:3,
+ question:"Отметь ВСЕ, что Апелляционный совет рассматривает как ЗАЯВЛЕНИЯ.",
+ options:["О признании товарного знака общеизвестным в Республике Беларусь","О прекращении правовой охраны общеизвестного товарного знака","О прекращении действия регистрации географического указания и свидетельства на право пользования им","Против выдачи патента на сорт растения","На решение экспертизы заявленного обозначения"],
+ correct:[0,1,2],
+ explanation:"Заявления: о признании ТЗ общеизвестным, о прекращении охраны общеизвестного ТЗ, о прекращении регистрации ГУ и свидетельства. Против выдачи патента — возражение, на решение экспертизы — жалоба."},
+{level:3,type:"multi",difficulty:2,
+ question:"Отметь ВСЕ решения экспертиз, на которые можно подать ЖАЛОБУ в Апелляционный совет (по перечню лекции).",
+ options:["Предварительной экспертизы","Патентной экспертизы","Экспертизы заявки на выдачу патента на полезную модель","Экспертизы заявленного обозначения","Комиссии МАРТ о нарушении"],
+ correct:[0,1,2,3],
+ explanation:"Совет рассматривает жалобы на решения экспертиз (предварительной, патентной, экспертизы заявки на полезную модель, экспертизы заявленного обозначения и др.). Решения МАРТ сюда не относятся."},
+
+/* ---------- 4. Судебная коллегия «Дворец правосудия» ---------- */
+{level:4,type:"single",difficulty:2,
+ question:"В каком году создана коллегия — тогда ещё как коллегия по патентным делам?",
+ options:["2000","1998","2004","2006"],
+ correct:0,
+ explanation:"Коллегия создана в 2000 г. как коллегия по патентным делам, с 30.12.2006 — в современном наименовании и с расширенной компетенцией."},
+{level:4,type:"single",difficulty:3,
+ question:"С какой даты коллегия носит современное наименование и имеет расширенную компетенцию?",
+ options:["30.12.2006","01.01.2026","15.03.2004","24.08.2020"],
+ correct:0,
+ explanation:"С 30.12.2006 — в современном наименовании (по делам интеллектуальной собственности) и с расширенной компетенцией."},
+{level:4,type:"tf",difficulty:1,
+ question:"Судебная коллегия по делам ИС изначально была создана как коллегия по патентным делам.",
+ correct:true,
+ explanation:"Подлинник. Создана в 2000 г. как коллегия по патентным делам."},
+{level:4,type:"single",difficulty:2,
+ question:"Какой акт является процессуальной базой коллегии с 01.01.2026?",
+ options:["Кодекс гражданского судопроизводства от 11.03.2024 № 359-З","Кодекс об административных правонарушениях от 06.01.2021 № 91-З","Закон от 10.01.2022 № 135-З","Закон от 12.12.2013 № 94-З"],
+ correct:0,
+ explanation:"Процессуальная база с 01.01.2026 — Кодекс гражданского судопроизводства от 11.03.2024 № 359-З."},
+{level:4,type:"tf",difficulty:3,
+ question:"Кодекс гражданского судопроизводства № 359-З является процессуальной базой коллегии с 01.01.2025.",
+ correct:false,
+ explanation:"Подделка: с 01.01.2026. Кодекс принят 11.03.2024 № 359-З."},
+{level:4,type:"tf",difficulty:2,
+ question:"Коллегия рассматривает жалобы на решения МАРТ о признании действий по регистрации товарных знаков актами недобросовестной конкуренции.",
+ correct:true,
+ explanation:"Подлинник. Это прямо названо в компетенции судебной коллегии по делам ИС."},
+{level:4,type:"tf",difficulty:1,
+ question:"Жалобы на решения Апелляционного совета рассматривает Комиссия МАРТ.",
+ correct:false,
+ explanation:"Подделка. Жалобы на решения Апелляционного совета — споры в области промышленной собственности, их рассматривает судебная коллегия по делам ИС Верховного Суда."},
+{level:4,type:"multi",difficulty:3,
+ question:"Отметь ВСЕ споры в области ПРОМЫШЛЕННОЙ собственности, которые рассматривает коллегия.",
+ options:["Об установлении авторства","О расторжении лицензионного договора","О пресечении нарушений прав на товарные знаки в сети Интернет, в т.ч. в доменном имени","О признании товарного знака общеизвестным","О включении товарного знака в таможенный реестр"],
+ correct:[0,1,2],
+ explanation:"Коллегия рассматривает иски об установлении авторства, о расторжении лицензионного договора, о пресечении нарушений прав на ТЗ в Интернете и др. Признание ТЗ общеизвестным — заявление в Апелляционный совет; таможенный реестр ведёт ГТК."},
+{level:4,type:"multi",difficulty:2,
+ question:"Отметь ВСЕ споры в области АВТОРСКОГО права и смежных прав из лекции.",
+ options:["Признание и оспаривание авторства","Взыскание компенсации и вознаграждения","Компенсация морального вреда","О признании объектов служебными","О досрочном прекращении действия регистрации товарного знака"],
+ correct:[0,1,2],
+ explanation:"Споры в области авторского права: признание и оспаривание авторства; прекращение нарушения; взыскание компенсации и вознаграждения; компенсация морального вреда. Служебные объекты и регистрация ТЗ — промышленная собственность."},
+{level:4,type:"single",difficulty:2,
+ question:"Споры из применения какого законодательства рассматривает коллегия?",
+ options:["Регулирующего имущественные и личные неимущественные отношения в связи с созданием, правовой охраной и использованием ОИС","Только регулирующего уплату патентных пошлин","Об административных правонарушениях в сфере торговли","О таможенном регулировании"],
+ correct:0,
+ explanation:"Коллегия рассматривает споры из применения законодательства, регулирующего имущественные и личные неимущественные отношения, возникающие в связи с созданием, правовой охраной и использованием ОИС."},
+{level:4,type:"single",difficulty:2,
+ question:"Какой из исков относится к спорам в области промышленной собственности?",
+ options:["О признании незаконным досрочного прекращения действия патента","О компенсации морального вреда автору песни","О признании факта нарушения антимонопольного законодательства","О включении объекта в таможенный реестр"],
+ correct:0,
+ explanation:"В перечне споров в области промышленной собственности — иски о признании незаконным досрочного прекращения действия патента, об установлении патентообладателя и др."},
+
+/* ---------- 5. РНТБ «Архив тайн» ---------- */
+{level:5,type:"single",difficulty:1,
+ question:"Кому подведомственна РНТБ?",
+ options:["ГКНТ","НЦИС","МАРТ","Верховному Суду"],
+ correct:0,
+ explanation:"РНТБ — подведомственная ГКНТ организация."},
+{level:5,type:"single",difficulty:2,
+ question:"Какую функцию выполняет РНТБ?",
+ options:["Единственного общедоступного государственного хранилища патентных документов","Патентного органа","Органа досудебного урегулирования споров","Ведомства, ведущего таможенный реестр ОИС"],
+ correct:0,
+ explanation:"РНТБ выполняет функцию единственного общедоступного государственного хранилища патентных документов."},
+{level:5,type:"multi",difficulty:2,
+ question:"Отметь ВСЕ города, где есть областные филиалы РНТБ.",
+ options:["Брест","Витебск","Гомель","Гродно","Могилёв","Бобруйск","Барановичи"],
+ correct:[0,1,2,3,4],
+ explanation:"Областные филиалы РНТБ: Брест, Витебск, Гомель, Гродно, Могилёв."},
+{level:5,type:"number",difficulty:1,
+ question:"Сколько областных филиалов РНТБ названо в лекции?",
+ options:["5","6","4","7"],
+ correct:0,
+ explanation:"Филиалы РНТБ — Брест, Витебск, Гомель, Гродно, Могилёв: пять областных городов."},
+{level:5,type:"odd",difficulty:2,
+ question:"Найди лишнее: что НЕ названо в составе фондов РНТБ и её филиалов?",
+ options:["Патентные документы","Нормативно-технические документы по стандартизации","Промышленные каталоги","Решения Апелляционного совета"],
+ correct:3,
+ explanation:"Фонды РНТБ включают патентные документы, нормативно-технические документы по стандартизации, промышленные каталоги, литературу по технике и технологиям."},
+{level:5,type:"tf",difficulty:2,
+ question:"Фонд патентных документов РНТБ — единственный универсальный патентный фонд в Республике Беларусь, охватывающий документацию зарубежных ведомств и международных организаций.",
+ correct:true,
+ explanation:"Подлинник. Именно так фонд патентных документов РНТБ описан в лекции."},
+{level:5,type:"tf",difficulty:2,
+ question:"Областные филиалы РНТБ работают в Бресте, Витебске, Гомеле, Гродно и Барановичах.",
+ correct:false,
+ explanation:"Подделка: пятый филиал — в Могилёве, а не в Барановичах."},
+{level:5,type:"tf",difficulty:2,
+ question:"РНТБ подчиняется Национальному центру интеллектуальной собственности.",
+ correct:false,
+ explanation:"Подделка. РНТБ — подведомственная ГКНТ организация."},
+{level:5,type:"tf",difficulty:1,
+ question:"РНТБ отнесена Стратегией до 2030 года к специальным институтам системы управления ИС.",
+ correct:true,
+ explanation:"Подлинник. Специальные институты по Стратегии: судебная коллегия по делам ИС Верховного Суда, РНТБ, патентные поверенные, оценщики."},
+{level:5,type:"single",difficulty:1,
+ question:"Что ещё, кроме патентных документов, хранится в фондах РНТБ?",
+ options:["Литература по технике и технологиям","Государственный реестр патентных поверенных","Национальный таможенный реестр ОИС","Протоколы об административных правонарушениях"],
+ correct:0,
+ explanation:"Фонды РНТБ включают патентные документы, НТД по стандартизации, промышленные каталоги, литературу по технике и технологиям."},
+
+/* ---------- 6. Негосударственные институты «Гильдия» ---------- */
+{level:6,type:"number",difficulty:2,
+ question:"Сколько лет практического опыта (не менее) нужно, чтобы стать патентным поверенным?",
+ options:["4 года","3 года","5 лет","2 года"],
+ correct:0,
+ explanation:"Нужен не менее чем четырёхлетний опыт практической работы в области охраны и реализации прав на объекты промышленной собственности."},
+{level:6,type:"single",difficulty:2,
+ question:"Каким постановлением Совета Министров установлен институт патентных поверенных?",
+ options:["от 11.03.1998 № 379","от 15.03.2004 № 282","от 13.10.2006 № 615","от 24.08.2020 № 499"],
+ correct:0,
+ explanation:"Институт патентных поверенных функционирует в соответствии с постановлением Совета Министров от 11.03.1998 № 379."},
+{level:6,type:"multi",difficulty:2,
+ question:"Отметь ВСЕ требования к кандидату в патентные поверенные.",
+ options:["Дееспособное физическое лицо с постоянным местом жительства в РБ","Высшее естественнонаучное, техническое или юридическое образование","Знания, подтверждённые квалификационным экзаменом","Обязательное членство в БОИР","В штате — не менее пяти оценщиков"],
+ correct:[0,1,2],
+ explanation:"Патентным поверенным может быть дееспособное физлицо с постоянным местом жительства в РБ, высшим естественнонаучным, техническим или юридическим образованием, опытом не менее 4 лет и знаниями, подтверждёнными квалификационным экзаменом."},
+{level:6,type:"single",difficulty:3,
+ question:"Каким актом регулируется независимая оценка ОИС?",
+ options:["Указом Президента от 13.10.2006 № 615 (в ред. Указа от 27.06.2024 № 266)","Указом Президента от 27.06.2024 № 615","Постановлением Совета Министров от 31.05.2004 № 641","Постановлением Совета Министров от 11.03.1998 № 379"],
+ correct:0,
+ explanation:"Действующий Указ Президента от 13.10.2006 № 615 (в редакции Указа от 27.06.2024 № 266)."},
+{level:6,type:"number",difficulty:2,
+ question:"Не менее скольких оценщиков должно быть в штате юридического лица, включённого в перечень оценщиков?",
+ options:["5","3","4","10"],
+ correct:0,
+ explanation:"Независимую оценку осуществляют юридические лица, включённые в перечень оценщиков (в штате — не менее пяти оценщиков)."},
+{level:6,type:"number",difficulty:3,
+ question:"По какому стандарту проводится оценка стоимости ОИС?",
+ options:["СТБ 52.5.01-2011","СТБ 52.1.01-2011","СТБ 52.5.01-2006","СТБ 52.5.01-2021"],
+ correct:0,
+ explanation:"Оценка проводится по СТБ 52.5.01-2011, её результат — отчёт об оценке."},
+{level:6,type:"tf",difficulty:3,
+ question:"Независимую оценку ОИС по действующему Указу № 615 осуществляют аттестованные физические лица.",
+ correct:false,
+ explanation:"Подделка! Оценку осуществляют юридические лица из перечня оценщиков; формулировка об «аттестованных физических лицах», бытовавшая в литературе, устарела."},
+{level:6,type:"single",difficulty:1,
+ question:"С какого года действует БОИР?",
+ options:["1990","1998","2000","1991"],
+ correct:0,
+ explanation:"БОИР — республиканское общественное объединение, действует с 1990 года."},
+{level:6,type:"single",difficulty:2,
+ question:"Когда отмечается «День изобретателя и рационализатора»?",
+ options:["В последнюю субботу июня","В последнее воскресенье июня","В первую субботу июля","В последнюю пятницу мая"],
+ correct:0,
+ explanation:"Профессиональный праздник «День изобретателя и рационализатора» отмечается в последнюю субботу июня."},
+{level:6,type:"multi",difficulty:2,
+ question:"Отметь ВСЕ почётные звания, названные в лекции.",
+ options:["«Заслуженный изобретатель Республики Беларусь»","«Заслуженный рационализатор Республики Беларусь»","«Народный изобретатель Республики Беларусь»","«Заслуженный патентовед Республики Беларусь»"],
+ correct:[0,1],
+ explanation:"Установлены почётные звания «Заслуженный изобретатель Республики Беларусь» и «Заслуженный рационализатор Республики Беларусь»."},
+{level:6,type:"single",difficulty:1,
+ question:"Что является результатом оценки стоимости ОИС?",
+ options:["Отчёт об оценке","Охранный документ","Мотивированное решение","Свидетельство на право пользования"],
+ correct:0,
+ explanation:"Оценка проводится по СТБ 52.5.01-2011, её результат — отчёт об оценке."},
+{level:6,type:"odd",difficulty:2,
+ question:"Найди лишнее: что НЕ делает патентный поверенный?",
+ options:["Представляет интересы доверителей перед патентным органом","Оказывает услуги при патентовании за рубежом","Проводит патентные исследования, включая проверку на патентную чистоту","Рассматривает возражения против выдачи патента"],
+ correct:3,
+ explanation:"Возражения против выдачи патента рассматривает Апелляционный совет. Поверенный представляет интересы, консультирует, подаёт заявки, патентует за рубежом, проводит патентные исследования."},
+{level:6,type:"match",difficulty:3,
+ question:"Разнеси дела по кабинетам Гильдии: кто этим занимается?",
+ options:["Оформляет и подаёт заявки, проверяет на патентную чистоту","Составляет отчёт об оценке по СТБ 52.5.01-2011","Защищает права изобретателей и рационализаторов (с 1990 г.)","Ведёт перечень оценщиков и исполнителей экспертизы стоимости","Аттестует и регистрирует патентных поверенных"],
+ correct:["Патентный поверенный","Оценщик","БОИР","НЦИС","НЦИС"],
+ bins:["Патентный поверенный","Оценщик","БОИР","НЦИС"],
+ explanation:"Поверенный подаёт заявки и проводит патентные исследования; оценщик составляет отчёт по СТБ 52.5.01-2011; БОИР защищает права изобретателей; перечень оценщиков и реестр поверенных ведёт НЦИС."},
+{level:6,type:"order",difficulty:3,
+ question:"Хронология: расставь события по порядку — от раннего к позднему.",
+ options:["Действует БОИР (1990)","Институт патентных поверенных — постановление № 379 (11.03.1998)","Создана коллегия по патентным делам (2000)","Положение о ГКНТ — постановление № 282 (15.03.2004)","Положение о НЦИС — постановление № 641 (31.05.2004)"],
+ explanation:"1990 — БОИР; 11.03.1998 — постановление № 379 о патентных поверенных; 2000 — коллегия по патентным делам; 15.03.2004 — Положение о ГКНТ; 31.05.2004 — Положение о НЦИС."},
+
+/* ---------- 7. МАРТ «Отдел честной игры» ---------- */
+{level:7,type:"number",difficulty:1,
+ question:"Сколько членов в постоянной Комиссии МАРТ?",
+ options:["11","9","12","7"],
+ correct:0,
+ explanation:"Комиссия состоит из 11 членов под председательством первого заместителя Министра."},
+{level:7,type:"single",difficulty:2,
+ question:"Когда в МАРТ создана постоянная Комиссия по установлению факта наличия (отсутствия) нарушения антимонопольного законодательства?",
+ options:["В декабре 2016 г.","В декабре 2013 г.","В январе 2021 г.","В августе 2020 г."],
+ correct:0,
+ explanation:"В декабре 2016 г. в МАРТ создана постоянная Комиссия по установлению факта наличия (отсутствия) нарушения антимонопольного законодательства."},
+{level:7,type:"single",difficulty:2,
+ question:"Кто председательствует в Комиссии МАРТ?",
+ options:["Первый заместитель Министра","Министр","Председатель ГКНТ","Судья Верховного Суда"],
+ correct:0,
+ explanation:"Комиссия состоит из 11 членов под председательством первого заместителя Министра."},
+{level:7,type:"multi",difficulty:2,
+ question:"Отметь ВСЕ решения, которые может принять Комиссия МАРТ по результатам заседания.",
+ options:["О наличии факта нарушения","Об отсутствии факта нарушения","О необходимости дополнительного изучения обстоятельств","О приостановлении выпуска товаров","О наложении штрафа"],
+ correct:[0,1,2],
+ explanation:"По результатам заседания принимается решение: о наличии факта нарушения; об отсутствии факта нарушения; о необходимости дополнительного изучения обстоятельств."},
+{level:7,type:"single",difficulty:3,
+ question:"Какой закон «О противодействии монополистической деятельности и развитии конкуренции»?",
+ options:["от 12.12.2013 № 94-З","от 10.01.2022 № 135-З","от 06.01.2021 № 91-З","от 11.03.2024 № 359-З"],
+ correct:0,
+ explanation:"МАРТ контролирует соблюдение антимонопольного законодательства — Закон от 12.12.2013 № 94-З."},
+{level:7,type:"number",difficulty:3,
+ question:"Сколько дел о нарушении антимонопольного законодательства рассмотрено (данные МАРТ за 2025 год)?",
+ options:["46","41","14","54"],
+ correct:0,
+ explanation:"За 2025 год рассмотрено 46 дел, установлено 14 фактов нарушения, направлен 41 протокол, штрафы — около 54 тыс. рублей."},
+{level:7,type:"number",difficulty:3,
+ question:"Сколько фактов нарушения антимонопольного законодательства установлено в 2025 году?",
+ options:["14","46","41","11"],
+ correct:0,
+ explanation:"Рассмотрено 46 дел, установлено 14 фактов нарушения антимонопольного законодательства."},
+{level:7,type:"number",difficulty:3,
+ question:"Сколько протоколов направлено в 2025 году?",
+ options:["41","46","14","54"],
+ correct:0,
+ explanation:"Направлен 41 протокол, наложены штрафы в совокупном размере около 54 тыс. рублей."},
+{level:7,type:"number",difficulty:3,
+ question:"Каков совокупный размер штрафов за 2025 год (данные МАРТ)?",
+ options:["≈ 54 тыс. руб.","≈ 46 тыс. руб.","≈ 41 тыс. руб.","1000 базовых величин"],
+ correct:0,
+ explanation:"Наложены штрафы в совокупном размере около 54 тыс. рублей."},
+{level:7,type:"single",difficulty:2,
+ question:"Какую долю выявленных нарушений составила недобросовестная конкуренция в 2025 году?",
+ options:["Около половины","Около четверти","Почти все","Около трети"],
+ correct:0,
+ explanation:"Недобросовестная конкуренция составила около половины выявленных нарушений."},
+{level:7,type:"tf",difficulty:2,
+ question:"Решение Комиссии МАРТ — основание для составления протокола об административном правонарушении, который направляется в суд.",
+ correct:true,
+ explanation:"Подлинник. Решение Комиссии — основание для составления протокола, который направляется в суд."},
+{level:7,type:"single",difficulty:2,
+ question:"Как называется ст. 10.15 КоАП от 06.01.2021 № 91-З?",
+ options:["«Нарушение авторского права, смежных прав и права промышленной собственности»","«Недобросовестная конкуренция в сфере торговли»","«Ввоз контрафактных товаров»","«Нарушение порядка уплаты патентных пошлин»"],
+ correct:0,
+ explanation:"Ст. 10.15 КоАП «Нарушение авторского права, смежных прав и права промышленной собственности», ч. 2 — недобросовестная конкуренция."},
+{level:7,type:"single",difficulty:2,
+ question:"Кто рассматривает дела об административных правонарушениях по ст. 10.15 КоАП?",
+ options:["Единолично судья районного (городского) суда","Судебная коллегия по делам ИС Верховного Суда","Комиссия МАРТ","Апелляционный совет"],
+ correct:0,
+ explanation:"Дела по ст. 10.15 КоАП рассматриваются единолично судьёй районного (городского) суда."},
+{level:7,type:"multi",difficulty:3,
+ question:"Отметь ВСЕХ, кто вправе составлять протоколы по ч. 2 ст. 10.15 КоАП (недобросовестная конкуренция).",
+ options:["Органы внутренних дел","Органы Комитета государственного контроля","Таможенные органы","Антимонопольные органы","НЦИС","РНТБ"],
+ correct:[0,1,2,3],
+ explanation:"Протоколы составляют органы внутренних дел, органы КГК, таможенные органы; по части 2 статьи — также антимонопольные органы."},
+{level:7,type:"tf",difficulty:1,
+ question:"Незаконное использование или введение в гражданский оборот объектов интеллектуальной собственности отнесено к формам недобросовестной конкуренции.",
+ correct:true,
+ explanation:"Подлинник. Так прямо сказано в разделе о МАРТ."},
+{level:7,type:"match",difficulty:3,
+ question:"Большая сортировка! Разнеси каждое дело в нужный кабинет.",
+ options:["Жалоба на решение патентной экспертизы","Иск о взыскании авторского вознаграждения","Выдача охранных документов и ведение госреестров","Установление факта нарушения антимонопольного законодательства","Приостановление выпуска товаров на 10 рабочих дней","Координация органов госуправления в сфере охраны прав на ОИС"],
+ correct:["Апелляционный совет","Судебная коллегия","НЦИС","МАРТ","Таможня","ГКНТ"],
+ bins:["ГКНТ","НЦИС","Апелляционный совет","Судебная коллегия","МАРТ","Таможня"],
+ explanation:"ГКНТ координирует; НЦИС выдаёт охранные документы и ведёт реестры; Апелляционный совет — жалобы на решения экспертиз; коллегия ВС — иски (в т.ч. о вознаграждении); МАРТ — нарушения антимонопольного законодательства; таможня приостанавливает выпуск."},
+{level:7,type:"order",difficulty:3,
+ question:"Хронология нормативной базы: от раннего к позднему.",
+ options:["Закон № 94-З о противодействии монополистической деятельности (12.12.2013)","Создана Комиссия МАРТ (декабрь 2016)","Постановление № 499 об Апелляционном совете (24.08.2020)","КоАП № 91-З (06.01.2021)","Стратегия в сфере ИС до 2030 г. — постановление № 672 (24.11.2021)","Закон № 135-З о таможенном регулировании (10.01.2022)"],
+ explanation:"12.12.2013 — Закон № 94-З; декабрь 2016 — Комиссия МАРТ; 24.08.2020 — постановление № 499; 06.01.2021 — КоАП № 91-З; 24.11.2021 — Стратегия № 672; 10.01.2022 — Закон № 135-З."},
+
+/* ---------- 8. ФИНАЛЬНЫЙ БОСС «Таможня» ---------- */
+{level:8,type:"number",difficulty:2,
+ question:"На сколько рабочих дней приостанавливается выпуск товаров при признаках нарушения прав?",
+ options:["10","5","14","30"],
+ correct:0,
+ explanation:"При обнаружении признаков нарушения прав на объекты, включённые в реестр, выпуск товаров приостанавливается на 10 рабочих дней."},
+{level:8,type:"number",difficulty:2,
+ question:"На какую сумму (не менее) должен быть договор страхования ответственности правообладателя?",
+ options:["1000 базовых величин","100 базовых величин","500 базовых величин","10 000 базовых величин"],
+ correct:0,
+ explanation:"К заявлению прилагаются обязательство о возмещении имущественного вреда и договор страхования ответственности на сумму не менее 1000 базовых величин."},
+{level:8,type:"single",difficulty:2,
+ question:"Какой максимальный срок защиты прав со дня включения объекта в таможенный реестр?",
+ options:["Не более двух лет","Не более одного года","Не более пяти лет","Бессрочно"],
+ correct:0,
+ explanation:"Срок защиты прав не может превышать двух лет со дня включения объекта в реестр."},
+{level:8,type:"single",difficulty:3,
+ question:"Как продлевается срок защиты прав по таможенному реестру?",
+ options:["Неограниченное количество раз, каждый раз не более чем на два года","Один раз — на два года","Дважды — каждый раз на один год","Не продлевается"],
+ correct:0,
+ explanation:"Срок продлевается неограниченное количество раз, но каждый раз не более чем на два года."},
+{level:8,type:"number",difficulty:3,
+ question:"Какая глава Закона № 135-З «О таможенном регулировании в Республике Беларусь» — правовая база защиты прав на ОИС?",
+ options:["Глава 52","Глава 25","Глава 53","Глава 15"],
+ correct:0,
+ explanation:"Правовая база — глава 52 Закона Республики Беларусь от 10.01.2022 № 135-З «О таможенном регулировании в Республике Беларусь» и ТК ЕАЭС."},
+{level:8,type:"single",difficulty:3,
+ question:"Какой датой и номером принят Закон «О таможенном регулировании в Республике Беларусь»?",
+ options:["от 10.01.2022 № 135-З","от 12.12.2013 № 94-З","от 06.01.2021 № 91-З","от 11.03.2024 № 359-З"],
+ correct:0,
+ explanation:"Закон Республики Беларусь от 10.01.2022 № 135-З «О таможенном регулировании в Республике Беларусь»."},
+{level:8,type:"single",difficulty:1,
+ question:"Кто ведёт национальный таможенный реестр объектов интеллектуальной собственности?",
+ options:["Государственный таможенный комитет","НЦИС","ГКНТ","РНТБ"],
+ correct:0,
+ explanation:"Государственный таможенный комитет ведёт национальный таможенный реестр объектов интеллектуальной собственности."},
+{level:8,type:"multi",difficulty:2,
+ question:"Отметь ВСЁ, что прилагается к заявлению правообладателя о включении в таможенный реестр.",
+ options:["Обязательство о возмещении имущественного вреда","Договор страхования ответственности на сумму не менее 1000 базовых величин","Отчёт об оценке по СТБ 52.5.01-2011","Решение Комиссии МАРТ"],
+ correct:[0,1],
+ explanation:"К заявлению правообладателя прилагаются обязательство о возмещении имущественного вреда и договор страхования ответственности на сумму не менее 1000 базовых величин."},
+{level:8,type:"single",difficulty:3,
+ question:"Что происходит, если страховой документ не представлен в течение месяца?",
+ options:["Решение о мерах по защите прав отменяется","Срок представления автоматически продлевается на месяц","Выпуск товаров приостанавливается на 10 рабочих дней","Дело передаётся в Комиссию МАРТ"],
+ correct:0,
+ explanation:"Если страховой документ не представлен в течение месяца, решение о мерах по защите прав отменяется."},
+{level:8,type:"multi",difficulty:3,
+ question:"Куда может обратиться правообладатель за защитой прав в период приостановления выпуска?",
+ options:["Таможенные органы","Органы внутренних дел","Судебная коллегия по делам ИС Верховного Суда","Апелляционный совет","БОИР"],
+ correct:[0,1,2],
+ explanation:"В срок приостановления правообладатель может обратиться в уполномоченные органы: таможенные органы, органы внутренних дел, судебную коллегию по делам ИС Верховного Суда."},
+{level:8,type:"tf",difficulty:2,
+ question:"По истечении срока приостановления выпуск товаров возобновляется всегда, без каких-либо исключений.",
+ correct:false,
+ explanation:"Подделка. Выпуск возобновляется, за исключением случаев представления документов об изъятии товаров, наложении на них ареста либо их конфискации."},
+{level:8,type:"tf",difficulty:1,
+ question:"Таможенный орган уведомляет декларанта и правообладателя о причинах и сроках приостановления выпуска.",
+ correct:true,
+ explanation:"Подлинник. Таможенный орган уведомляет декларанта и правообладателя о причинах и сроках приостановления."},
+{level:8,type:"single",difficulty:2,
+ question:"Что, наряду с главой 52 Закона № 135-З, составляет правовую базу таможенной защиты прав на ОИС?",
+ options:["ТК ЕАЭС","Кодекс гражданского судопроизводства № 359-З","Указ № 615","Положение о НЦИС"],
+ correct:0,
+ explanation:"Правовая база — глава 52 Закона № 135-З и ТК ЕАЭС."},
+{level:8,type:"odd",difficulty:2,
+ question:"Найди лишнее: какое полномочие НЕ принадлежит таможенным органам?",
+ options:["Ведение национального таможенного реестра ОИС","Приостановление выпуска товаров при признаках нарушения","Уведомление декларанта и правообладателя о приостановлении","Рассмотрение жалоб на решения экспертизы заявленного обозначения"],
+ correct:3,
+ explanation:"Жалобы на решения экспертизы заявленного обозначения рассматривает Апелляционный совет при НЦИС. Таможня ведёт реестр, приостанавливает выпуск и уведомляет стороны."},
+{level:8,type:"match",difficulty:3,
+ question:"Последний рейд! Разнеси улики по кабинетам.",
+ options:["Включение товарного знака в национальный таможенный реестр","Комиссия из 11 членов","Возражение против предоставления правовой охраны товарному знаку ЕАЭС","Иск о пресечении нарушения прав на товарный знак в доменном имени","Решение о необходимости дополнительного изучения обстоятельств"],
+ correct:["Таможня","МАРТ","Апелляционный совет","Судебная коллегия","МАРТ"],
+ bins:["Таможня","МАРТ","Апелляционный совет","Судебная коллегия"],
+ explanation:"Реестр ведёт ГТК; Комиссия из 11 членов и её решения — МАРТ; возражения против охраны ТЗ ЕАЭС — Апелляционный совет; иски о нарушениях в доменном имени — судебная коллегия по делам ИС."},
+{level:8,type:"order",difficulty:3,
+ question:"Восстанови всю летопись дела: от раннего события к позднему.",
+ options:["БОИР (1990)","Институт патентных поверенных (1998)","Коллегия по патентным делам (2000)","Положения о ГКНТ и НЦИС (2004)","Коллегия по делам ИС в современном наименовании (30.12.2006)","Комиссия МАРТ (2016)","Постановление № 499 об Апелляционном совете (2020)","Стратегия в сфере ИС до 2030 г. (2021)","Кодекс гражданского судопроизводства применяется (01.01.2026)"],
+ explanation:"1990 БОИР → 1998 патентные поверенные → 2000 коллегия по патентным делам → 2004 положения о ГКНТ и НЦИС → 30.12.2006 современное наименование коллегии → 2016 Комиссия МАРТ → 2020 постановление № 499 → 2021 Стратегия → 01.01.2026 КГС № 359-З."}
+];
+
+/* =====================================================================
+   УРОВНИ (локации). count — сколько вопросов берётся из банка,
+   timer — секунд на вопрос (0 — без таймера), boss — полоска здоровья,
+   must — какие типы вопросов обязательно попадут в выборку.
+   ===================================================================== */
+const LEVELS = [
+ {name:"Приёмная", org:"Обучение", npc:"Секретарь Валентина Петровна", av:"👩‍💼", ic:"🛎️", count:3, timer:0, tutorial:true,
+  topic:"Знакомство с интерфейсом и основными органами",
+  intro:"Молодой человек, без талончика не принимаем! Ну ладно, для вас — три вопросика на разминку. Жизни здесь не отнимаю, я сегодня добрая.",
+  ok:["Умничка! Вот вам конфетка «Коровка».","Правильно, записываю в журнал входящих.","Ну надо же, грамотный попался!"],
+  bad:["Ой, деточка… Ничего, здесь я не считаю.","Не страшно, на разминке можно.","Перепутали кабинет, бывает."]},
+ {name:"Штаб", org:"ГКНТ", npc:"Генерал Координатор", av:"🎖️", ic:"🏛️", count:7, timer:0,
+  topic:"Система институтов, функции ГКНТ, Стратегия до 2030 г., постановление № 282",
+  intro:"Смирно! Здесь координируют ВСЁ. Ответишь неправильно — будешь переписывать Положение от руки. В трёх экземплярах!",
+  ok:["Так точно!","Координация на высоте!","Объявляю благодарность!"],
+  bad:["Отставить!","Это не по уставу, рядовой!","Наряд вне очереди — на чтение Положения!"]},
+ {name:"Патентная крепость", org:"НЦИС", npc:"Эксперт Регистратор", av:"🤖", ic:"🏰", count:7, timer:0,
+  topic:"Задачи и функции НЦИС, подчинённость, постановление № 641, пошлины, реестры",
+  intro:"БИП. ЗАЯВКА ПРИНЯТА. НАЧИНАЮ ЭКСПЕРТИЗУ ВАШИХ ЗНАНИЙ. ПРОЦЕНТ ОХРАНОСПОСОБНОСТИ: НЕ ОПРЕДЕЛЁН.",
+  ok:["ШТАМП: ОДОБРЕНО. БИП-БУП.","ЗНАНИЕ ЗАРЕГИСТРИРОВАНО В РЕЕСТРЕ.","ОХРАНОСПОСОБНО!"],
+  bad:["ОШИБКА 404: ЗНАНИЕ НЕ НАЙДЕНО.","ОТКАЗ. ПРИЧИНА: НЕВНИМАТЕЛЬНОСТЬ.","ПЕРЕЗАГРУЗИТЕ МОЗГ И ПОВТОРИТЕ."]},
+ {name:"Зал споров", org:"Апелляционный совет", npc:"Председатель Коллегии", av:"🧑‍⚖️", ic:"⚖️", count:7, timer:30,
+  topic:"Жалобы, возражения, заявления; сроки; медиация; постановление № 499",
+  intro:"Жалоба? Возражение? Заявление? Здесь всё решается до суда… если успеете по срокам. Часы уже тикают: 30 секунд на вопрос.",
+  ok:["Возражений нет. Принято.","Довод убедительный.","Коллегия согласна единогласно."],
+  bad:["Отклонено! Мотивированное решение — в течение пяти рабочих дней.","Жалоба не удовлетворена.","Ваш довод приостановлен… навсегда."]},
+ {name:"Дворец правосудия", org:"Судебная коллегия ВС", npc:"Судья Фемида-3000", av:"⚖️", ic:"🏛️", count:7, timer:30, boss:true,
+  topic:"История коллегии (2000 / 30.12.2006), категории споров, КГС № 359-З с 01.01.2026",
+  intro:"Повязка на глазах — для красоты. Я вижу каждую вашу ошибку. Встать, суд идёт! Это мини-босс: выстоите — получите награду.",
+  ok:["Иск удовлетворён.","Довод принят судом.","Ох… весы качнулись в вашу пользу."],
+  bad:["Объявляю вас неправым. Следующий!","В иске отказать!","Мои весы не врут."]},
+ {name:"Архив тайн", org:"РНТБ", npc:"Библиотекарь-призрак", av:"👻", ic:"📚", count:7, timer:30,
+  topic:"Патентный фонд, подведомственность, филиалы в областных городах",
+  intro:"Ууу… Я храню патенты со всего света… Шшш, тише, это читальный зал. Отвечайте шёпотом и быстро.",
+  ok:["Ууу, начитанный…","Шшш… правильно.","Вы нашли нужный стеллаж."],
+  bad:["Ууу… верните книгу на полку и подумайте.","Не тот шифр, не тот стеллаж…","Штраф за просрочку знаний!"]},
+ {name:"Гильдия", org:"Негосударственные институты", npc:"Поверенный, Оценщик и дед из БОИР", av:"🧓", ic:"🛠️", count:7, timer:20, must:["match","order"],
+  topic:"Патентные поверенные, оценщики (Указ № 615, СТБ 52.5.01-2011), БОИР, почётные звания, День изобретателя",
+  intro:"Поверенный: «Без четырёх лет опыта не берём». Оценщик: «Оценю ваши знания… в рублях». Дед из БОИР: «А вот мы в девяностом…» Таймер — 20 секунд!",
+  ok:["Дед из БОИР: «Вот это рационализация!»","Поверенный: «Беру вас в помощники».","Оценщик: «Дорого стоит такой ответ!»"],
+  bad:["Оценщик: «Оцениваю ваш ответ… в ноль рублей ноль копеек».","Поверенный: «Квалификационный экзамен вы бы не сдали».","Дед: «Эх, молодёжь…»"]},
+ {name:"Отдел честной игры", org:"МАРТ", npc:"Комиссия из 11 членов", av:"👥", ic:"🕵️", count:7, timer:20, boss:true, must:["match","order"],
+  topic:"Недобросовестная конкуренция, Комиссия 2016 г., решения, статистика 2025 г., ст. 10.15 КоАП",
+  intro:"Нас одиннадцать. Председатель — первый заместитель Министра. Мы голосуем за каждую вашу ошибку. Мини-босс, 20 секунд на ответ.",
+  ok:["Комиссия единогласно: факт знания установлен!","Нарушений не выявлено.","Голосуем «за»: 11 из 11."],
+  bad:["Установлен факт нарушения… ваших знаний.","Направляем протокол в суд!","Требуется дополнительное изучение… вами."]},
+ {name:"Таможня", org:"Таможня", npc:"Контрафактор", av:"🦹", ic:"🛃", count:11, timer:20, boss:true, final:true, must:["match","order"],
+  topic:"Таможенный реестр, 1000 базовых величин, 2 года и продление, 10 рабочих дней, глава 52 Закона № 135-З",
+  intro:"Ха-ха-ха! Мои «Самоохлаждающиеся термосы-2030» уже на границе! Каждая твоя ошибка — ещё одна фура подделок на прилавках. Попробуй останови!",
+  ok:["Аргх! Моя партия!","Нееет, только не конфискация!","Ты… ты читал лекцию?!"],
+  bad:["Партия прошла! Спасибо за невнимательность!","Ха! Мои термосы уже на полках!","Таможня даёт добро! Ой, то есть ты ошибся!","Ещё одна фура подделок — твоими стараниями!"]}
+];
+
+/* =====================================================================
+   ДАЛЬШЕ — ДВИЖОК ИГРЫ. Для смены темы его трогать не нужно.
+   ===================================================================== */
+const SAVE_KEY="pd_save_v1", LB_KEY="pd_leaders_v1", LAST_KEY="pd_last_v1", MUTE_KEY="pd_mute", ATT_KEY="pd_exam_attempts";
+const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const app = document.getElementById("app");
+const TYPE_LABEL = {single:"Один верный ответ", number:"Числовая ловушка", odd:"Найди лишнее", multi:"Несколько верных", tf:"Подлинник или подделка?", match:"Разнеси по кабинетам", order:"Хронология"};
+const BIN_ICON = {"ГКНТ":"🎖️","НЦИС":"🤖","Апелляционный совет":"🧑‍⚖️","Судебная коллегия":"⚖️","МАРТ":"👥","Таможня":"🛃","Патентный поверенный":"💼","Оценщик":"🧮","БОИР":"🧓"};
+let S = null;            // состояние текущей игры
+let timerInt = null;
+
+/* ---------- утилиты ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rnd = n => Math.floor(Math.random()*n);
+const pick = a => a[rnd(a.length)];
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; }
+const range = n => Array.from({length:n},(_,i)=>i);
+function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+function loadSave(){ try{ const s=JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v===1 && !s.finished ? s : null; }catch(e){ return null; } }
+function lsGet(k,d){ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+function fmtDate(t){ const d=new Date(t); const p=n=>String(n).padStart(2,"0"); return `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function hash(str){ let h=5381; for(const ch of str) h=((h<<5)+h+ch.charCodeAt(0))>>>0; return h.toString(36).toUpperCase().padStart(6,"0"); }
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
+function bankCount(l){ return QUESTIONS.filter(q=>q.level===l).length; }
+function plannedTotal(){ return LEVELS.reduce((a,L,i)=> a + (L.tutorial?0:Math.min(L.count, bankCount(i))), 0); }
+
+/* ---------- звук (Web Audio) ---------- */
+let AC=null, muted = localStorage.getItem(MUTE_KEY)==="1";
+function ac(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return null; } } if(AC.state==="suspended") AC.resume(); return AC; }
+function tone(f, dur, type="sine", vol=.15, delay=0, slide){
+  if(muted) return; const a=ac(); if(!a) return;
+  const t=a.currentTime+delay, o=a.createOscillator(), g=a.createGain();
+  o.type=type; o.frequency.setValueAtTime(f,t); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.02);
+}
+function noise(dur=.15, vol=.3, delay=0){
+  if(muted) return; const a=ac(); if(!a) return;
+  const b=a.createBuffer(1, a.sampleRate*dur, a.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const s=a.createBufferSource(), g=a.createGain(), f=a.createBiquadFilter(); f.type="lowpass"; f.frequency.value=900;
+  s.buffer=b; g.gain.value=vol; s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime+delay);
+}
+const SFX={
+  click(){ tone(520,.05,"square",.04); },
+  ok(){ tone(660,.12,"triangle",.18); tone(990,.2,"triangle",.16,.1); },
+  bad(){ tone(140,.35,"sawtooth",.13,0,70); tone(146,.35,"square",.05); },
+  stamp(){ noise(.18,.6); tone(90,.15,"sine",.3); },
+  tick(){ tone(1200,.03,"square",.03); },
+  hit(){ tone(300,.15,"square",.1,0,80); noise(.1,.3); },
+  win(){ [523,659,784,1046].forEach((f,i)=>tone(f,.22,"triangle",.16,i*.12)); },
+  fanfare(){ [392,523,659,784,659,784,1046].forEach((f,i)=>tone(f,.25,"triangle",.17,i*.14)); },
+  lose(){ [392,330,262,196].forEach((f,i)=>tone(f,.3,"sawtooth",.09,i*.18)); }
+};
+function toggleMute(){ muted=!muted; localStorage.setItem(MUTE_KEY, muted?"1":"0"); document.querySelectorAll(".mutebtn").forEach(b=>b.textContent=muted?"🔇":"🔊"); if(!muted) SFX.click(); }
+
+/* ---------- SVG-иконка жизни: охранный документ с печатью ---------- */
+const LIFE_SVG = `<svg viewBox="0 0 26 30" class="life-svg" aria-hidden="true"><path d="M3 1h14l6 6v22H3z" fill="#f3e9d2" stroke="#2ef2ff" stroke-width="1.5"/><path d="M17 1v6h6" fill="none" stroke="#2ef2ff" stroke-width="1.5"/><line x1="6" y1="10" x2="17" y2="10" stroke="#6b5b45" stroke-width="1.4"/><line x1="6" y1="14" x2="19" y2="14" stroke="#6b5b45" stroke-width="1.4"/><circle cx="16" cy="22" r="4.6" fill="none" stroke="#c8102e" stroke-width="1.8"/><circle cx="16" cy="22" r="1.6" fill="#c8102e"/></svg>`;
+
+/* =====================================================================
+   СОСТОЯНИЕ
+   ===================================================================== */
+function newState(mode, name, group){
+  const exam = mode==="exam";
+  let attempt=0;
+  if(exam){ const att=lsGet(ATT_KEY,{}); const k=(name+"|"+group).toLowerCase(); att[k]=(att[k]||0)+1; lsSet(ATT_KEY,att); attempt=att[k]; }
+  return {
+    v:1, mode, name, group, attempt,
+    caseNo: "ПД-" + new Date().getFullYear() + "-" + String(rnd(9000)+1000),
+    started: Date.now(), lives:5, score:0, streak:0, maxStreak:0,
+    bonuses: exam ? {patent:0, mediation:0, expertise:0} : {patent:1, mediation:1, expertise:1},
+    appeals:0, levels: LEVELS.map((_,i)=>({status: i===0?"open":"locked", stars:0})),
+    records:[], used:{}, cur:null, screen:"map", tabLeaves:0, finished:false
+  };
+}
+
+function pickQuestions(lvl){
+  const L=LEVELS[lvl];
+  const pool=QUESTIONS.map((q,i)=>({q,i})).filter(x=>x.q.level===lvl);
+  const ordered=[...shuffle(pool.filter(x=>!S.used[x.i])), ...shuffle(pool.filter(x=>S.used[x.i]))];
+  const n=Math.min(L.count, pool.length), chosen=[];
+  (L.must||[]).forEach(t=>{ const f=ordered.find(x=>x.q.type===t && !chosen.includes(x)); if(f) chosen.push(f); });
+  for(const x of ordered){ if(chosen.length>=n) break; if(!chosen.includes(x)) chosen.push(x); }
+  let list = shuffle(chosen);
+  if(S.mode==="train") list.sort((a,b)=>(a.q.difficulty||1)-(b.q.difficulty||1));
+  list.forEach(x=>S.used[x.i]=1);
+  return list.map(x=>x.i);
+}
+
+function makePerm(q){
+  if(q.type==="tf") return null;
+  if(q.type==="order"){ let p; do{ p=shuffle(range(q.options.length)); }while(q.options.length>1 && p.every((v,i)=>v===i)); return p; }
+  return shuffle(range(q.options.length));
+}
+
+function startLevel(lvl, lives){
+  const qids = pickQuestions(lvl);
+  const prevAttempts = S.records.filter(r=>r.lvl===lvl).map(r=>r.att);
+  S.cur = { level:lvl, qids, idx:0, att:(prevAttempts.length?Math.max(...prevAttempts):0)+1,
+            perms:qids.map(i=>makePerm(QUESTIONS[i])), answered:false, last:null,
+            hp:100, mistakes:0, correct:0, startLives: lives!=null?lives:S.lives };
+  if(lives!=null) S.lives=lives;
+  S.screen="intro"; save(); render();
+}
+
+function beginQuestion(){
+  const c=S.cur, L=LEVELS[c.level];
+  c.answered=false; c.last=null; c.qStart=Date.now(); c.timerStopped=false; c.removed=[]; c.hintShown=false;
+  c.deadline = L.timer ? Date.now()+L.timer*1000 : 0;
+  c.npcLine = c.idx===0 ? L.intro : null;
+  S.screen="question"; save(); render();
+}
+
+/* =====================================================================
+   РЕНДЕР
+   ===================================================================== */
+function render(){
+  clearInterval(timerInt);
+  document.body.classList.toggle("exam-lock", !!(S && S.mode==="exam" && !S.finished && S.screen==="question"));
+  if(!S){ return renderStart(); }
+  ({map:renderMap, intro:renderIntro, question:renderQuestion, levelDone:renderLevelDone, gameover:renderGameOver, final:renderFinal}[S.screen]||renderMap)();
+  window.scrollTo({top:0, behavior: "instant" in window ? "instant" : "auto"});
+}
+
+function hud(){
+  const lvl = S.cur ? LEVELS[S.cur.level] : null;
+  const lives = range(5).map(i=>`<div class="life ${i<S.lives?"":"lost"}" data-life="${i}">${LIFE_SVG}</div>`).join("");
+  const mult = S.streak>=3;
+  return `<div class="hud">
+    <div class="lives" title="Охранные документы (жизни)" aria-label="Жизни: ${S.lives} из 5">${lives}</div>
+    <div class="score" id="score">${S.score}</div>
+    <div class="flame ${mult?"on":""}" id="flame" title="Серия правильных ответов">${S.streak?`🔥${S.streak}`:""}${mult?" ×2":""}</div>
+    <div class="grow"></div>
+    <span class="badge ${S.mode==="exam"?"exam":""}">${S.mode==="exam"?"ЭКЗАМЕН":"РАССЛЕДОВАНИЕ"}</span>
+    <button class="iconbtn mutebtn" onclick="toggleMute()" aria-label="Звук">${muted?"🔇":"🔊"}</button>
+    ${lvl && S.screen!=="map" ? `<div class="lvlname">Ур. ${S.cur.level} · ${esc(lvl.org)} — «${esc(lvl.name)}»</div>`:""}
+  </div>`;
+}
+
+/* ---------- Стартовый экран ---------- */
+function renderStart(){
+  const sv=loadSave(), last=lsGet(LAST_KEY,null);
+  app.innerHTML = `
+  <div class="row" style="justify-content:flex-end"><button class="iconbtn mutebtn" onclick="toggleMute()" aria-label="Звук">${muted?"🔇":"🔊"}</button></div>
+  <div class="center">
+    <div class="thermos">🧊🫙</div>
+    <h1 class="screen-title">ПАТЕНТНЫЙ ДЕТЕКТИВ</h1>
+    <div class="subtitle">ДЕЛО ОБ УКРАДЕННОМ ИЗОБРЕТЕНИИ</div>
+  </div>
+  <div class="panel">
+    <p style="margin:0">Минск, 2030 год. Вы — молодой изобретатель и автор гениального <b>«Самоохлаждающегося термоса-2030»</b>.
+    Но в магазинах всплыли подделки, а за ними стоит таинственный <b>Контрафактор</b>.
+    Чтобы защитить права, придётся пройти всю систему управления интеллектуальной собственностью: от Штаба ГКНТ до Таможни.
+    В каждом кабинете — свой допрос. Ошибётесь — порвётся охранный документ.</p>
+  </div>
+  ${sv?`<div class="panel" style="border-color:var(--amber)">
+    <b>📂 Незакрытое дело № ${esc(sv.caseNo)}</b><br>
+    <span style="color:var(--muted);font-size:14px">${esc(sv.name)}${sv.group?", "+esc(sv.group):""} · ${sv.mode==="exam"?"Экзамен":"Расследование"} · уровень ${sv.cur?sv.cur.level:"—"} · очки ${sv.score}</span>
+    <div class="row" style="margin-top:8px"><button class="btn amber" id="cont">▶ Продолжить дело</button></div>
+  </div>`:""}
+  <div class="modes">
+    <div class="mode">
+      <h3>🔍 Расследование</h3>
+      <div style="font-size:13px;color:var(--muted)">Тренировка. Результат в оценку не идёт.</div>
+      <ul><li>Бонусы: Поверенный (50/50), Медиация (стоп-таймер), Экспертиза (подсказка)</li><li>Апелляции — без ограничений</li><li>Вопросы уровня идут от лёгких к сложным</li></ul>
+      <label class="f" for="tname">Псевдоним детектива (необязательно)</label>
+      <input class="in" id="tname" maxlength="40" placeholder="Детектив">
+      <button class="btn" id="startTrain" style="margin-top:10px">🔍 Начать расследование</button>
+    </div>
+    <div class="mode exam">
+      <h3>📝 Экзамен</h3>
+      <div style="font-size:13px;color:var(--muted)">Тест на оценку по 10-балльной шкале.</div>
+      <ul><li>Без бонусов, одна апелляция за игру</li><li>Случайная выборка и порядок вопросов</li><li>Назад вернуться нельзя, уходы из вкладки фиксируются</li></ul>
+      <label class="f" for="ename">ФИО *</label>
+      <input class="in" id="ename" maxlength="60" autocomplete="name" placeholder="Иванов Иван Иванович">
+      <label class="f" for="egroup">Группа *</label>
+      <input class="in" id="egroup" maxlength="30" placeholder="например, 21-ЭК">
+      <div class="err" id="eerr"></div>
+      <button class="btn amber" id="startExam">📝 Начать экзамен</button>
+    </div>
+  </div>
+  <div class="row" style="margin-top:14px;justify-content:center">
+    <button class="btn ghost" id="rules">📜 Правила</button>
+    <button class="btn ghost" id="lb">🏆 Рекорды</button>
+    ${last?`<button class="btn ghost" id="lastdoc">📄 Последнее решение</button>`:""}
+  </div>`;
+  const go=(mode,name,group)=>{
+    if(sv && !confirm("Начать новое дело? Незакрытое дело № "+sv.caseNo+" будет потеряно.")) return;
+    ac(); SFX.stamp();
+    S=newState(mode,name,group); startLevel(0);
+  };
+  if(sv) document.getElementById("cont").onclick=()=>{ ac(); S=sv; resumeFix(); render(); };
+  document.getElementById("startTrain").onclick=()=>go("train", document.getElementById("tname").value.trim()||"Детектив", "");
+  document.getElementById("startExam").onclick=()=>{
+    const n=document.getElementById("ename").value.trim(), g=document.getElementById("egroup").value.trim();
+    if(n.split(/\s+/).length<2 || n.length<5){ document.getElementById("eerr").textContent="Введите фамилию и имя полностью."; return; }
+    if(!g){ document.getElementById("eerr").textContent="Укажите группу."; return; }
+    go("exam", n, g);
+  };
+  document.getElementById("rules").onclick=showRules;
+  document.getElementById("lb").onclick=showLeaderboard;
+  if(last) document.getElementById("lastdoc").onclick=()=>{ S=last; S.screen="final"; render(); };
+}
+
+function resumeFix(){
+  const c=S.cur; if(!c || S.screen!=="question" || c.answered) return;
+  const L=LEVELS[c.level]; if(!L.timer) return;
+  if(S.mode==="exam") c.deadline=Math.max(c.deadline||0, Date.now()+5000);  // в экзамене время продолжает идти
+  else { c.deadline=Date.now()+L.timer*1000; c.qStart=Date.now(); }
+}
+
+function modal(html, onClose){
+  const m=document.createElement("div"); m.className="modal";
+  m.innerHTML=`<div class="box paper">${html}<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn dark" data-close>Понятно</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector("[data-close]").onclick=()=>{ m.remove(); onClose&&onClose(); };
+  return m;
+}
+function showRules(){
+  modal(`<h2>📜 Правила расследования</h2>
+  <ul>
+   <li><b>5 жизней</b> — охранные документы. Ошибка или истёкший таймер — минус один. После каждого уровня +1 (не больше 5).</li>
+   <li>Жизни кончились — <b>«ОТКАЗ В РЕГИСТРАЦИИ»</b>. Можно подать <b>апелляцию</b> (в экзамене — 1 раз за игру) и пройти уровень заново с 3 жизнями; результаты проваленной попытки аннулируются.</li>
+   <li>Уровни 3–5: таймер 30 с, уровни 6–8: 20 с и мини-игры. На уровнях 4 и 7 — мини-боссы, на 8 — финальный босс.</li>
+   <li>Очки: 100 × множитель серии (🔥 3 подряд = ×2) + до 50 за скорость. Очки — для азарта.</li>
+   <li><b>Оценка</b> считается только по проценту верных ответов (обучающий уровень не учитывается; непройденные вопросы считаются неверными):
+   ≥95% → 10, ≥88% → 9, ≥80% → 8, ≥70% → 7, ≥60% → 6, ≥50% → 5, ≥40% → 4, ≥30% → 3, ≥20% → 2, иначе 1.</li>
+   <li>Перетаскивание в мини-играх работает мышью и пальцем; можно и просто нажимать: сначала на дело, потом на кабинет.</li>
+  </ul>`);
+}
+function showLeaderboard(){
+  const lb=lsGet(LB_KEY,[]);
+  modal(`<h2>🏆 Рекорды на этом устройстве</h2>
+  ${lb.length?`<table class="doc" style="padding:0;width:100%;border-collapse:collapse;font-size:14px"><tr><th>#</th><th>Детектив</th><th>Режим</th><th>Очки</th><th>%</th><th>Оц.</th></tr>
+  ${lb.map((e,i)=>`<tr><td>${i+1}</td><td>${esc(e.name)}${e.group?"<br><small>"+esc(e.group)+"</small>":""}</td><td>${e.mode==="exam"?"Экз.":"Трен."}</td><td>${e.score}</td><td>${e.pct}</td><td>${e.grade}</td></tr>`).join("")}</table>`
+  :"<p>Пока пусто. Будьте первым!</p>"}`);
+}
+
+/* ---------- Карта (папка дела) ---------- */
+function renderMap(){
+  const cards = LEVELS.map((L,i)=>{
+    const st=S.levels[i];
+    const stars = st.status==="done" && !L.tutorial ? `<div class="stars">${"★".repeat(st.stars)}${"☆".repeat(3-st.stars)}</div>`:"";
+    return `<button class="tab ${st.status} ${L.boss?"boss":""}" data-l="${i}" ${st.status==="open"?"":"disabled"} aria-label="Уровень ${i}: ${esc(L.name)}">
+      <span class="ic">${st.status==="locked"?"🔒":L.ic}</span>
+      <span class="num">УРОВЕНЬ ${i}${L.boss?(L.final?" · ФИНАЛЬНЫЙ БОСС":" · МИНИ-БОСС"):""}</span>
+      <span class="ttl">«${esc(L.name)}»</span>
+      <span class="sub">${esc(L.org)} · ${esc(L.npc)}</span>
+      ${stars}
+      ${st.status==="done"?`<span class="stamp">ЗАЩИЩЕНО</span>`:""}
+    </button>`;
+  }).join("");
+  app.innerHTML = `${hud()}
+  <div class="paper folder" style="padding:14px 16px">
+    <div class="row"><h2 class="grow mono">📁 ДЕЛО № ${esc(S.caseNo)}</h2></div>
+    <div class="mono" style="font-size:14px">Изобретатель: ${esc(S.name)}${S.group?" · гр. "+esc(S.group):""}<br>
+    Предмет: «Самоохлаждающийся термос-2030». Подозреваемый: Контрафактор.</div>
+  </div>
+  <div class="mapgrid">${cards}</div>
+  <div class="row noprint" style="justify-content:center;margin-top:16px">
+    <button class="btn ghost" onclick="showRules()">📜 Правила</button>
+    <button class="btn ghost" id="quit">🏁 Закрыть дело досрочно</button>
+  </div>`;
+  app.querySelectorAll(".tab.open").forEach(b=>b.onclick=()=>{ SFX.click(); startLevel(+b.dataset.l); });
+  document.getElementById("quit").onclick=()=>{
+    if(confirm("Закрыть дело досрочно? Неотвеченные вопросы будут засчитаны как неверные.")) finish();
+  };
+}
+
+/* ---------- Вступление уровня ---------- */
+function renderIntro(){
+  const c=S.cur, L=LEVELS[c.level];
+  const tut = L.tutorial ? `<div class="panel" style="font-size:15px">
+     <b>Как играть:</b>
+     <ul style="margin:6px 0 0;padding-left:20px">
+      <li>Вверху — <b>охранные документы</b> (жизни), счёт и 🔥 серия правильных ответов.</li>
+      <li>Отвечайте нажатием на вариант. После каждого ответа появится карточка <b>📁 «Из материалов дела»</b>, где объясняется, почему ответ именно такой.</li>
+      ${S.mode==="train"?"<li>Под вопросом — 🎟 <b>бонусы</b>: Поверенный убирает 2 неверных, Медиация останавливает таймер, Экспертиза даёт цитату-подсказку.</li>":"<li>В режиме «Экзамен» бонусов нет, а уход из вкладки фиксируется в итоговом документе.</li>"}
+      <li>Здесь, в приёмной, ошибки не стоят жизней и не влияют на оценку.</li>
+     </ul></div>`:"";
+  app.innerHTML = `${hud()}
+  <div class="center" style="margin:10px 0"><span class="mono" style="color:var(--amber)">УРОВЕНЬ ${c.level}${L.boss?(L.final?" · ФИНАЛЬНЫЙ БОСС":" · МИНИ-БОСС"):""}</span>
+  <h2 style="font-size:clamp(22px,5vw,34px)">${L.ic} ${esc(L.org)}: «${esc(L.name)}»</h2></div>
+  <div class="npc"><div class="avatar ${L.boss?"boss":""}" style="width:90px;height:90px;font-size:48px">${L.av}</div>
+  <div class="bubble ${L.boss?"boss":""}"><div class="who">${esc(L.npc)}</div><span id="typed"></span></div></div>
+  <div class="panel"><b>🗂 Что проверяем:</b> ${esc(L.topic)}<br>
+  <span style="color:var(--muted);font-size:14px">Вопросов: ${c.qids.length} · ${L.timer?`таймер ${L.timer} с`:"без таймера"} · жизни: ${L.tutorial?"не отнимаются":S.lives}${c.att>1?` · попытка ${c.att} (апелляция)`:""}</span></div>
+  ${tut}
+  <div class="center"><button class="btn pink" id="go" style="font-size:18px">${L.final?"⚔ Сразиться с Контрафактором":"Начать допрос ▶"}</button></div>`;
+  typeText(document.getElementById("typed"), L.intro);
+  document.getElementById("go").onclick=()=>{ SFX.click(); beginQuestion(); };
+}
+function typeText(el, text){
+  if(RM){ el.textContent=text; return; }
+  let i=0; const iv=setInterval(()=>{ if(!document.body.contains(el)){clearInterval(iv);return;} el.textContent=text.slice(0,++i); if(i>=text.length) clearInterval(iv); }, 18);
+}
+
+/* ---------- Вопрос ---------- */
+function renderQuestion(){
+  const c=S.cur, L=LEVELS[c.level], q=QUESTIONS[c.qids[c.idx]];
+  const recs=S.records.filter(r=>r.lvl===c.level && r.att===c.att);
+  const dots=c.qids.map((_,i)=>`<span class="dot ${i<recs.length?(recs[i].ok?"ok":"bad"):(i===c.idx?"cur":"")}"></span>`).join("");
+  const line = c.answered ? (c.last.quip) : (c.npcLine || (c.idx===0?L.intro:pick(["Следующий вопрос!","Внимательно…","Не торопитесь. Хотя…","Отвечайте!"])));
+  app.innerHTML = `${hud()}
+  <div class="npc"><div class="avatar small ${L.boss?"boss":""}" id="av">${L.av}</div>
+    <div class="bubble ${L.boss?"boss":""}"><div class="who">${esc(L.npc)}</div><span id="npcline">${esc(line)}</span></div></div>
+  ${L.boss?`<div class="bossbar" aria-label="Здоровье босса"><i id="hp" style="width:${c.hp}%"></i><span>${L.final?"КОНТРАФАКТОР":esc(L.npc.toUpperCase())} · ${Math.round(c.hp)}%</span></div>`:""}
+  <div class="qcard paper" id="qcard">
+    <div class="qmeta"><span>ВОПРОС ${c.idx+1}/${c.qids.length} · ${TYPE_LABEL[q.type]||q.type}</span><span class="dots">${dots}</span></div>
+    ${L.timer && !c.answered?`<div class="timer"><i id="tbar" style="width:100%"></i></div><div class="tnum" id="tnum"></div>`:""}
+    <h2 class="qtext">${q.type==="tf"?`<span style="font-size:15px;display:block;color:#6b5b45">Это подлинник или подделка?</span><span class="statement">«${esc(q.question)}»</span>`:esc(q.question)}</h2>
+    <div id="hint"></div>
+    <div id="answers"></div>
+    <div id="actions" class="row" style="margin-top:10px"></div>
+  </div>
+  ${S.mode==="train" && !c.answered?bonusBar(q,L):""}
+  <div id="feedback"></div>`;
+  buildAnswers(q, c);
+  if(c.answered){ showFeedback(true); return; }
+  bindBonuses(q,L);
+  startTimer();
+}
+
+function bonusBar(q,L){
+  const b=S.bonuses;
+  const can50 = ["single","number","odd"].includes(q.type);
+  return `<div class="bonuses noprint">
+    <button class="bonus" id="b-patent" ${b.patent&&can50?"":"disabled"} title="Убирает 2 неверных варианта">💼 Поверенный 50/50 <b>×${b.patent}</b></button>
+    <button class="bonus" id="b-med" ${b.mediation&&L.timer?"":"disabled"} title="Останавливает таймер">⏸ Медиация <b>×${b.mediation}</b></button>
+    <button class="bonus" id="b-exp" ${b.expertise?"":"disabled"} title="Подсказка-цитата из лекции">🔍 Экспертиза <b>×${b.expertise}</b></button>
+  </div>`;
+}
+function bindBonuses(q,L){
+  if(S.mode!=="train") return;
+  const c=S.cur, $=id=>document.getElementById(id);
+  if($("b-patent")) $("b-patent").onclick=()=>{
+    if(!S.bonuses.patent) return; S.bonuses.patent--; SFX.stamp();
+    const wrong=range(q.options.length).filter(i=>i!==q.correct);
+    const k = q.options.length>=4 ? 2 : 1;
+    c.removed=shuffle(wrong).slice(0,k);
+    c.removed.forEach(i=>{ const el=document.querySelector(`.opt[data-i="${i}"]`); if(el){ el.classList.add("gone"); el.disabled=true; } });
+    $("b-patent").disabled=true; $("b-patent").querySelector("b").textContent="×"+S.bonuses.patent;
+    say("Поверенный шепчет: «Эти два варианта — точно мимо»."); save();
+  };
+  if($("b-med")) $("b-med").onclick=()=>{
+    if(!S.bonuses.mediation) return; S.bonuses.mediation--; c.timerStopped=true; SFX.click();
+    $("b-med").disabled=true; $("b-med").querySelector("b").textContent="×"+S.bonuses.mediation;
+    say("Медиация! Рассмотрение приостановлено — думайте спокойно."); save();
+  };
+  if($("b-exp")) $("b-exp").onclick=()=>{
+    if(!S.bonuses.expertise) return; S.bonuses.expertise--; SFX.click(); c.hintShown=true;
+    $("b-exp").disabled=true; $("b-exp").querySelector("b").textContent="×"+S.bonuses.expertise;
+    $("hint").innerHTML=`<div class="hintbox">🔍 <b>Экспертиза:</b> ${esc(hintFor(q))}</div>`; save();
+  };
+}
+function say(t){ const el=document.getElementById("npcline"); if(el) el.textContent=t; }
+
+/* Подсказка: цитата из объяснения, в которой спрятаны ответ, числа и названия органов */
+function hintFor(q){
+  if(q.hint) return q.hint;
+  let t=q.explanation.replace(/^(Подлинник|Подделка)[.!:]?\s*/,"");
+  const rights = rightTexts(q);
+  rights.forEach(r=>{ const core=String(r).replace(/[«»"]/g,"").trim(); if(core.length>3) t=t.split(core).join("▒▒▒"); });
+  t=t.replace(/\d+([.,\-–]\d+)*/g,"▒▒")
+     .replace(/(НЦИС|ГКНТ|МАРТ|РНТБ|БОИР|ГТК|КГК|ЕАЭС)/g,"▒▒▒")
+     .replace(/(одного|двух|пяти|шести|десяти|четырёх\w*|первого)\s/gi,"▒▒ ");
+  return (q.type==="tf"?"Подвох обычно прячется в одной детали. ":"") + "Из лекции: «" + t + "»";
+}
+function rightTexts(q){
+  if(q.type==="multi") return q.correct.map(i=>q.options[i]);
+  if(q.type==="tf") return [q.correct?"Подлинник":"Подделка"];
+  if(q.type==="match") return q.options.map((o,i)=>o+" → "+q.correct[i]);
+  if(q.type==="order") return q.options.slice();
+  return [q.options[q.correct]];
+}
+
+/* ---------- построение вариантов ответа ---------- */
+function buildAnswers(q, c){
+  const box=document.getElementById("answers"), act=document.getElementById("actions");
+  const perm=c.perms[c.idx], done=c.answered, given=done?c.last.given:null;
+  const letters="АБВГДЕЖЗИК";
+  if(["single","number","odd"].includes(q.type)){
+    box.innerHTML=`<div class="opts ${q.type==="number"?"num":""}">${perm.map((oi,k)=>`<button class="opt" data-i="${oi}"><span class="k">${letters[k]}</span><span>${esc(q.options[oi])}</span></button>`).join("")}</div>`;
+    box.querySelectorAll(".opt").forEach(b=>{
+      if(done){ b.disabled=true; const i=+b.dataset.i; if(i===q.correct) b.classList.add("right"); else if(i===given) b.classList.add("wrong"); return; }
+      if((c.removed||[]).includes(+b.dataset.i)){ b.classList.add("gone"); b.disabled=true; }
+      b.onclick=()=>{ b.classList.add("sel"); submit(+b.dataset.i); };
+    });
+  }
+  else if(q.type==="multi"){
+    const sel=new Set(done?given:[]);
+    box.innerHTML=`<div style="font-size:14px;color:#6b5b45;margin-bottom:6px">Отметьте все верные варианты и нажмите «Подписать».</div>
+    <div class="opts">${perm.map((oi,k)=>`<button class="opt" data-i="${oi}" aria-pressed="false"><span class="k">${done?"":"☐"}</span><span>${esc(q.options[oi])}</span></button>`).join("")}</div>`;
+    box.querySelectorAll(".opt").forEach(b=>{
+      const i=+b.dataset.i;
+      if(done){ b.disabled=true; const isR=q.correct.includes(i); if(isR) b.classList.add("right"); if(sel.has(i)&&!isR) b.classList.add("wrong"); b.querySelector(".k").textContent=sel.has(i)?"☑":"☐"; return; }
+      b.onclick=()=>{ SFX.click(); if(sel.has(i)){sel.delete(i);b.classList.remove("sel");b.querySelector(".k").textContent="☐";b.setAttribute("aria-pressed","false");} else {sel.add(i);b.classList.add("sel");b.querySelector(".k").textContent="☑";b.setAttribute("aria-pressed","true");} sb.disabled=!sel.size; };
+    });
+    if(!done){ act.innerHTML=`<button class="btn dark" id="sbm" disabled>✍ Подписать</button>`; var sb=document.getElementById("sbm"); sb.onclick=()=>submit([...sel]); }
+  }
+  else if(q.type==="tf"){
+    box.innerHTML=`<div class="tf"><button class="tfbtn yes" data-v="1">✔ ПОДЛИННИК<br><small style="font-weight:400">утверждение верно</small></button><button class="tfbtn no" data-v="0">✘ ПОДДЕЛКА<br><small style="font-weight:400">утверждение неверно</small></button></div>`;
+    box.querySelectorAll(".tfbtn").forEach(b=>{
+      const v=b.dataset.v==="1";
+      if(done){ b.disabled=true; if(v===q.correct) b.classList.add("right"); else if(v===given) b.classList.add("wrong"); return; }
+      b.onclick=()=>{
+        const st=document.createElement("div"); st.className="stamp stamp-on-card stamp-in"+(v?" green":""); st.textContent=v?"ПОДЛИННИК":"ПОДДЕЛКА";
+        document.getElementById("qcard").appendChild(st); SFX.stamp(); submit(v);
+      };
+    });
+    if(done){ const st=document.createElement("div"); st.className="stamp stamp-on-card"+(given===true?" green":""); st.textContent=given===true?"ПОДЛИННИК":given===false?"ПОДДЕЛКА":"ВРЕМЯ ВЫШЛО"; document.getElementById("qcard").appendChild(st); }
+  }
+  else if(q.type==="match") buildMatch(q,c,box,act,done,given);
+  else if(q.type==="order") buildOrder(q,c,box,act,done,given);
+}
+
+/* ---------- мини-игра «Разнеси по кабинетам» ---------- */
+function binsOf(q){ return q.bins || [...new Set(q.correct)]; }
+function buildMatch(q,c,box,act,done,given){
+  const bins=binsOf(q), perm=c.perms[c.idx];
+  const place = done ? (given||{}) : {};
+  let selected=null;
+  box.innerHTML=`<div style="font-size:14px;color:#6b5b45;margin-bottom:6px">Перетащите каждое дело в кабинет — или нажмите на дело, а затем на кабинет.</div>
+    <div class="pool" id="pool"></div><div class="bins" id="bins">${bins.map((b,bi)=>`<div class="bin" data-b="${bi}" role="button" tabindex="0"><h4>${BIN_ICON[b]||"🚪"} ${esc(b)}</h4></div>`).join("")}</div>`;
+  const pool=box.querySelector("#pool");
+  function draw(){
+    pool.innerHTML=""; box.querySelectorAll(".bin").forEach(b=>b.querySelectorAll(".chip,.fix").forEach(x=>x.remove()));
+    perm.forEach(i=>{
+      const ch=document.createElement("button"); ch.className="chip"; ch.dataset.i=i; ch.textContent=q.options[i];
+      if(selected===i) ch.classList.add("sel");
+      const where=place[i];
+      if(where==null) pool.appendChild(ch); else box.querySelector(`.bin[data-b="${where}"]`).appendChild(ch);
+      if(done){
+        ch.disabled=true; const ok = bins[where]===q.correct[i];
+        ch.classList.add(ok?"right":"wrong");
+        if(!ok){ const f=document.createElement("div"); f.className="fix"; f.textContent="↳ верно: «"+q.correct[i]+"»"; ch.after(f); }
+      } else bindChip(ch,i);
+    });
+    pool.classList.toggle("empty", !pool.children.length);
+    if(!done){ const sb=document.getElementById("sbm"); if(sb) sb.disabled = perm.some(i=>place[i]==null); }
+  }
+  function put(i,b){ if(b==null) delete place[i]; else place[i]=b; selected=null; SFX.click(); draw(); }
+  function bindChip(ch,i){
+    let sx,sy,drag=false,ghost=null,pid=null;
+    ch.addEventListener("pointerdown",e=>{ sx=e.clientX; sy=e.clientY; drag=false; pid=e.pointerId; try{ch.setPointerCapture(pid);}catch(_){} });
+    ch.addEventListener("pointermove",e=>{
+      if(pid==null) return;
+      if(!drag && Math.hypot(e.clientX-sx,e.clientY-sy)>8){ drag=true; ghost=ch.cloneNode(true); ghost.classList.add("ghost"); ghost.style.width=ch.offsetWidth+"px"; document.body.appendChild(ghost); ch.style.opacity=".3"; }
+      if(drag){ ghost.style.left=(e.clientX-20)+"px"; ghost.style.top=(e.clientY-20)+"px";
+        box.querySelectorAll(".bin").forEach(b=>b.classList.remove("over"));
+        const t=document.elementFromPoint(e.clientX,e.clientY); const b=t&&t.closest(".bin"); if(b) b.classList.add("over"); }
+    });
+    const end=e=>{
+      if(pid==null) return; pid=null;
+      if(drag){ ghost.remove(); ch.style.opacity=""; box.querySelectorAll(".bin").forEach(b=>b.classList.remove("over"));
+        const t=document.elementFromPoint(e.clientX,e.clientY); const b=t&&t.closest(".bin"); const p=t&&t.closest("#pool");
+        if(b) put(i,+b.dataset.b); else if(p) put(i,null); }
+      else { selected = selected===i ? null : i; SFX.click(); draw(); }
+    };
+    ch.addEventListener("pointerup",end);
+    ch.addEventListener("click",e=>{ if(e.detail===0){ selected = selected===i ? null : i; draw(); const n=box.querySelector(`.chip[data-i="${i}"]`); n&&n.focus(); } });
+    ch.addEventListener("pointercancel",()=>{ if(ghost) ghost.remove(); ch.style.opacity=""; pid=null; });
+  }
+  if(!done){
+    box.querySelectorAll(".bin").forEach(b=>{
+      const h=()=>{ if(selected!=null) put(selected,+b.dataset.b); };
+      b.addEventListener("click",e=>{ if(e.target.closest(".chip")) return; h(); });
+      b.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); h(); } });
+    });
+    pool.addEventListener("click",e=>{ if(e.target===pool && selected!=null && place[selected]!=null) put(selected,null); });
+    act.innerHTML=`<button class="btn dark" id="sbm" disabled>📨 Отправить дела</button><button class="btn dark" id="rst">↺ Сбросить</button>`;
+    document.getElementById("sbm").onclick=()=>submit(Object.assign({},place));
+    document.getElementById("rst").onclick=()=>{ Object.keys(place).forEach(k=>delete place[k]); selected=null; draw(); };
+  }
+  draw();
+}
+
+/* ---------- мини-игра «Хронология» ---------- */
+function buildOrder(q,c,box,act,done,given){
+  let order = (done && given ? given : c.perms[c.idx]).slice();
+  box.innerHTML=`<div style="font-size:14px;color:#6b5b45;margin-bottom:6px">Тяните за ☰ или используйте стрелки ▲▼. Сверху — самое раннее событие.</div><ol class="olist" id="olist"></ol>`;
+  const ol=box.querySelector("#olist");
+  function draw(){
+    ol.innerHTML=order.map((i,k)=>`<li class="oitem ${done?(i===k?"right":"wrong"):""}" data-i="${i}">
+      ${done?"":`<button class="grip" aria-label="Перетащить">☰</button>`}<span class="n">${k+1}.</span><span class="t">${esc(q.options[i])}${done&&i!==k?` <small style="color:var(--red)">(место ${i+1})</small>`:""}</span>
+      ${done?"":`<button class="mv" data-d="-1" aria-label="Выше" ${k===0?"disabled":""}>▲</button><button class="mv" data-d="1" aria-label="Ниже" ${k===order.length-1?"disabled":""}>▼</button>`}</li>`).join("");
+    if(done) return;
+    ol.querySelectorAll(".mv").forEach(b=>b.onclick=()=>{ const li=b.closest(".oitem"), k=[...ol.children].indexOf(li), d=+b.dataset.d; [order[k],order[k+d]]=[order[k+d],order[k]]; SFX.click(); draw(); });
+    ol.querySelectorAll(".grip").forEach(g=>{
+      const li=g.closest(".oitem"); let pid=null;
+      g.addEventListener("pointerdown",e=>{ pid=e.pointerId; try{g.setPointerCapture(pid);}catch(_){} li.classList.add("dragging"); });
+      g.addEventListener("pointermove",e=>{
+        if(pid==null) return;
+        const t=document.elementFromPoint(e.clientX,e.clientY); const over=t&&t.closest(".oitem");
+        if(over && over!==li && over.parentNode===ol){ const r=over.getBoundingClientRect(); if(e.clientY<r.top+r.height/2) ol.insertBefore(li,over); else ol.insertBefore(li,over.nextSibling); }
+      });
+      const end=()=>{ if(pid==null) return; pid=null; li.classList.remove("dragging"); order=[...ol.children].map(x=>+x.dataset.i); SFX.click(); draw(); };
+      g.addEventListener("pointerup",end); g.addEventListener("pointercancel",end);
+    });
+  }
+  draw();
+  if(!done){ act.innerHTML=`<button class="btn dark" id="sbm">📌 Зафиксировать порядок</button>`; document.getElementById("sbm").onclick=()=>submit(order.slice()); }
+}
+
+/* ---------- таймер ---------- */
+function startTimer(){
+  const c=S.cur, L=LEVELS[c.level]; if(!L.timer) return;
+  let lastSec=-1;
+  const upd=()=>{
+    if(!S||!S.cur||S.cur!==c||c.answered||S.screen!=="question"){ clearInterval(timerInt); return; }
+    const bar=document.getElementById("tbar"), num=document.getElementById("tnum"); if(!bar) return;
+    if(c.timerStopped){ num.textContent="⏸ Медиация: таймер остановлен"; num.classList.remove("low"); return; }
+    const left=Math.max(0,c.deadline-Date.now()), sec=Math.ceil(left/1000);
+    bar.style.width=(left/(L.timer*1000)*100)+"%";
+    num.textContent="⏱ "+sec+" с"; num.classList.toggle("low", sec<=5);
+    if(sec!==lastSec && sec<=5 && sec>0) SFX.tick(); lastSec=sec;
+    if(left<=0){ clearInterval(timerInt); submit(undefined, true); }
+  };
+  upd(); timerInt=setInterval(upd,100);
+}
+
+/* ---------- проверка ответа ---------- */
+function evaluate(q, g){
+  if(g===undefined) return false;
+  switch(q.type){
+    case "multi": { const a=[...g].sort(), b=[...q.correct].sort(); return a.length===b.length && a.every((v,i)=>v===b[i]); }
+    case "tf": return g===q.correct;
+    case "match": { const bins=binsOf(q); return q.options.every((_,i)=>bins[g[i]]===q.correct[i]); }
+    case "order": return g.every((v,i)=>v===i);
+    default: return g===q.correct;
+  }
+}
+function givenText(q, g){
+  if(g===undefined) return "⏱ время вышло";
+  switch(q.type){
+    case "multi": return g.length?g.map(i=>q.options[i]).join("; "):"—";
+    case "tf": return g?"Подлинник (верно)":"Подделка (неверно)";
+    case "match": { const bins=binsOf(q); return q.options.map((o,i)=>`${o} → ${bins[g[i]]||"—"}`).join("; "); }
+    case "order": return g.map(i=>q.options[i]).join(" → ");
+    default: return q.options[g];
+  }
+}
+function rightText(q){
+  switch(q.type){
+    case "multi": return q.correct.map(i=>q.options[i]).join("; ");
+    case "tf": return q.correct?"Подлинник (утверждение верно)":"Подделка (утверждение неверно)";
+    case "match": return q.options.map((o,i)=>`${o} → ${q.correct[i]}`).join("; ");
+    case "order": return q.options.join(" → ");
+    default: return q.options[q.correct];
+  }
+}
+
+function submit(g, timeout){
+  const c=S.cur; if(c.answered) return;
+  clearInterval(timerInt);
+  const L=LEVELS[c.level], qi=c.qids[c.idx], q=QUESTIONS[qi];
+  const ok=evaluate(q,g);
+  let gained=0, lifeLost=false;
+  if(ok){
+    S.streak++; S.maxStreak=Math.max(S.maxStreak,S.streak);
+    const mult = S.streak>=3 ? 2 : 1;
+    const limit=(L.timer||30)*1000, el=Date.now()-c.qStart;
+    const speed = c.timerStopped ? 0 : Math.round(50*Math.max(0,1-el/limit));
+    gained = 100*mult + speed; S.score+=gained; c.correct++;
+    if(L.boss) c.hp=Math.max(0, c.hp - 100/c.qids.length);
+  } else {
+    S.streak=0; c.mistakes++;
+    if(!L.tutorial){ S.lives=Math.max(0,S.lives-1); lifeLost=true; }
+  }
+  S.records.push({lvl:c.level, att:c.att, qi, q:q.question, type:q.type, ok, given:givenText(q,g), right:rightText(q), void:false});
+  const quip = ok ? pick(L.ok) : (timeout ? "Время вышло! " : "") + pick(L.bad);
+  c.answered=true; c.last={ok, given:g===undefined?null:g, gained, quip, lifeLost, timeout:!!timeout};
+  save();
+  // эффекты
+  ok ? SFX.ok() : SFX.bad();
+  if(ok && L.boss){ SFX.hit(); }
+  renderQuestion();
+  if(!RM){
+    if(lifeLost){ const lf=document.querySelector(`.life[data-life="${S.lives}"]`); if(lf){ lf.classList.remove("lost"); lf.classList.add("tear"); } }
+    if(ok && L.boss){ const av=document.getElementById("av"); if(av) av.classList.add("hit"); }
+    if(!ok){ const qc=document.getElementById("qcard"); if(qc) qc.classList.add("shake"); }
+  }
+}
+
+function showFeedback(){
+  const c=S.cur, L=LEVELS[c.level], q=QUESTIONS[c.qids[c.idx]], r=c.last;
+  const fb=document.getElementById("feedback");
+  const head = r.ok ? `✅ ВЕРНО!` : (r.timeout?"⏱ ВРЕМЯ ВЫШЛО":"❌ НЕВЕРНО");
+  const pts = r.ok ? `+${r.gained}${S.streak>=3?" 🔥×2":""}` : (r.lifeLost?"−1 охранный документ":"на разминке не считается");
+  const lastQ = c.idx>=c.qids.length-1, dead = S.lives<=0 && !L.tutorial;
+  fb.innerHTML=`<div class="feedback paper ${r.ok?"":"bad"}">
+    <div class="fbhead"><span>${head}</span><span class="pts">${pts}</span></div>
+    ${!r.ok?`<div style="margin-top:6px"><b>Правильный ответ:</b> ${esc(rightText(q))}</div>`:""}
+    <div class="case"><b>📁 Из материалов дела</b>${esc(q.explanation)}</div>
+    <div class="row"><button class="btn dark" id="next">${dead?"Далее…":lastQ?"Завершить допрос ▶":"Следующий вопрос ▶"}</button></div>
+  </div>`;
+  const nb=document.getElementById("next");
+  nb.onclick=nextQuestion;
+  if(!RM) fb.scrollIntoView({behavior:"smooth",block:"nearest"}); else fb.scrollIntoView({block:"nearest"});
+  setTimeout(()=>nb.focus({preventScroll:true}),50);
+}
+
+function nextQuestion(){
+  const c=S.cur, L=LEVELS[c.level];
+  SFX.click();
+  if(S.lives<=0 && !L.tutorial){ S.screen="gameover"; save(); SFX.lose(); return render(); }
+  if(c.idx>=c.qids.length-1) return levelComplete();
+  c.idx++; beginQuestion();
+}
+
+/* ---------- уровень пройден ---------- */
+function levelComplete(){
+  const c=S.cur, L=LEVELS[c.level], st=S.levels[c.level];
+  const pct=c.correct/c.qids.length;
+  st.status="done"; st.stars = pct===1?3: pct>=.7?2:1;
+  if(c.level+1<LEVELS.length && S.levels[c.level+1].status==="locked") S.levels[c.level+1].status="open";
+  const lifeBonus = !L.tutorial && S.lives<5; if(!L.tutorial) S.lives=Math.min(5,S.lives+1);
+  let reward=null;
+  if(L.boss){ st.boss=true; if(S.mode==="train"){ const k=pick(["patent","mediation","expertise"]); S.bonuses[k]++; reward={patent:"💼 Поверенный",mediation:"⏸ Медиация",expertise:"🔍 Экспертиза"}[k]; } }
+  c.hp=0; c.reward=reward; c.lifeBonus=lifeBonus;
+  S.screen="levelDone"; save(); render();
+}
+function renderLevelDone(){
+  const c=S.cur, L=LEVELS[c.level], st=S.levels[c.level];
+  if(L.final){ SFX.fanfare(); rain(); }
+  else { L.boss? SFX.win() : SFX.stamp(); }
+  app.innerHTML=`${hud()}
+  <div class="paper big">
+    ${L.boss?`<div><span class="arrest">${L.av}</span> <span class="bars">${L.final?"⛓️":""}</span></div>`:`<div style="font-size:56px">${L.ic}</div>`}
+    <h2>${L.final?"КОНТРАФАКТОР АРЕСТОВАН!":L.boss?`${esc(L.npc)} повержен${L.npc.includes("Комиссия")?"а":""}!`:`«${esc(L.name)}» пройден!`}</h2>
+    <div><span class="stamp big stamp-in">${L.final?"КОНФИСКОВАНО":"ЗАЩИЩЕНО"}</span></div>
+    ${L.tutorial?"":`<div class="stars" style="font-size:34px">${"★".repeat(st.stars)}${"☆".repeat(3-st.stars)}</div>`}
+    <p class="mono">Верных ответов: ${c.correct} из ${c.qids.length}${L.tutorial?" (разминка, в оценку не идёт)":""}</p>
+    ${c.lifeBonus?`<p>📄 +1 охранный документ за пройденный уровень</p>`:""}
+    ${c.reward?`<p>🎟 Трофей с босса: бонус <b>${c.reward}</b></p>`:""}
+    ${L.final?`<p>Все фуры с поддельными «Самоохлаждающимися термосами-2030» задержаны на таможне. Ваше изобретение под защитой!</p>`:""}
+    <button class="btn dark" id="cont">${L.final?"📜 Получить решение по делу":"🗺 К папке дела"}</button>
+  </div>`;
+  document.getElementById("cont").onclick=()=>{ SFX.click(); if(L.final) finish(); else { S.screen="map"; S.cur=null; save(); render(); } };
+}
+
+/* ---------- проигрыш и апелляция ---------- */
+function canAppeal(){ return S.mode==="train" || S.appeals<1; }
+function renderGameOver(){
+  const c=S.cur, L=LEVELS[c.level];
+  app.innerHTML=`${hud()}
+  <div class="paper big">
+    <div style="font-size:56px">${L.av}</div>
+    <p class="quip">«${esc(L.final?"Ха-ха! Все мои термосы прошли границу!":pick(L.bad))}»</p>
+    <div><span class="stamp big stamp-in">ОТКАЗ В РЕГИСТРАЦИИ</span></div>
+    <p>Все охранные документы порваны на уровне «${esc(L.name)}».</p>
+    ${canAppeal()?`<p style="font-size:14px">⚖ Можно подать <b>апелляцию</b>: уровень проходится заново с 3 жизнями, результаты этой попытки аннулируются.${S.mode==="exam"?" В экзамене апелляция даётся <b>один раз за игру</b>.":""}</p>`:`<p style="font-size:14px">Апелляция уже использована.</p>`}
+    <div class="row" style="justify-content:center">
+      ${canAppeal()?`<button class="btn pink" id="appeal">⚖ Подать апелляцию</button>`:""}
+      <button class="btn dark" id="end">📜 Закончить и получить решение</button>
+    </div>
+  </div>`;
+  if(canAppeal()) document.getElementById("appeal").onclick=()=>{
+    S.appeals++; const att=c.att;
+    S.records.forEach(r=>{ if(r.lvl===c.level && r.att===att) r.void=true; });
+    SFX.stamp(); startLevel(c.level, 3);
+  };
+  document.getElementById("end").onclick=()=>finish();
+}
+
+/* =====================================================================
+   ИТОГ
+   ===================================================================== */
+function gradeOf(p){ return p>=95?10:p>=88?9:p>=80?8:p>=70?7:p>=60?6:p>=50?5:p>=40?4:p>=30?3:p>=20?2:1; }
+function rankOf(p){ return p>=90?"Гроза контрафакта":p>=75?"Судья по делам ИС":p>=50?"Эксперт НЦИС":"Стажёр патентного бюро"; }
+function computeResult(){
+  const graded=S.records.filter(r=>!r.void && !LEVELS[r.lvl].tutorial);
+  const correct=graded.filter(r=>r.ok).length;
+  const total=Math.max(plannedTotal(), graded.length);
+  const pct=total?Math.round(correct/total*1000)/10:0;
+  const perLevel=LEVELS.map((L,i)=>{ if(L.tutorial) return null;
+    const rs=graded.filter(r=>r.lvl===i), ok=rs.filter(r=>r.ok).length, n=Math.min(L.count,bankCount(i));
+    const st=S.levels[i].status;
+    return {i, name:L.name, org:L.org, ok, answered:rs.length, n, done:st==="done", stars:S.levels[i].stars,
+      verdict: !rs.length ? "не пройден" : ok/Math.max(rs.length,1)>=.7 ? "знает" : "повторить"}; }).filter(Boolean);
+  const bosses=LEVELS.filter((L,i)=>L.boss && S.levels[i].status==="done").length;
+  const totalBosses=LEVELS.filter(L=>L.boss).length;
+  const mistakes=graded.filter(r=>!r.ok);
+  return {correct,total,pct,grade:gradeOf(pct),rank:rankOf(pct),perLevel,bosses,totalBosses,mistakes,answered:graded.length};
+}
+function finish(){
+  clearInterval(timerInt);
+  S.finished=true; S.finishedAt=Date.now(); S.result=computeResult(); S.screen="final";
+  const R=S.result;
+  S.control=hash([S.caseNo,S.name,S.group,S.mode,R.correct,R.total,R.grade,S.score,S.tabLeaves,S.finishedAt].join("|"));
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  lsSet(LAST_KEY,S);
+  const lb=lsGet(LB_KEY,[]); lb.push({name:S.name,group:S.group,mode:S.mode,score:S.score,pct:R.pct,grade:R.grade,date:S.finishedAt});
+  lb.sort((a,b)=>b.score-a.score); lsSet(LB_KEY, lb.slice(0,10));
+  render();
+}
+function resultText(){
+  const R=S.result;
+  const lines=[
+    `РЕШЕНИЕ ПО ДЕЛУ № ${S.caseNo} — «Патентный детектив» (Тема 9. Государственное управление ИС)`,
+    `ФИО: ${S.name}`, `Группа: ${S.group||"—"}`,
+    `Режим: ${S.mode==="exam"?"Экзамен":"Расследование (тренировка)"}${S.mode==="exam"?` · попытка на этом устройстве: ${S.attempt}`:""}`,
+    `Начато: ${fmtDate(S.started)} · Завершено: ${fmtDate(S.finishedAt)}`,
+    `Правильных ответов: ${R.correct} из ${R.total} (${R.pct}%)`,
+    `ОЦЕНКА: ${R.grade} из 10`,
+    `Звание: ${R.rank}`,
+    `Очки: ${S.score} · Лучшая серия: ${S.maxStreak} · Боссов побеждено: ${R.bosses}/${R.totalBosses} · Апелляций: ${S.appeals}`,
+    S.mode==="exam"?`Уходов из вкладки: ${S.tabLeaves}`:"",
+    `По уровням: `+R.perLevel.map(l=>`${l.org} ${l.ok}/${l.n} (${l.verdict})`).join("; "),
+    R.mistakes.length?`Ошибки:\n`+R.mistakes.map((m,i)=>`${i+1}) ${m.q}\n   Ответ: ${m.given}\n   Верно: ${m.right}`).join("\n"):"Ошибок нет.",
+    `Контрольный код: ${S.control}`
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+function renderFinal(){
+  const R=S.result;
+  app.innerHTML=`
+  <div class="row noprint" style="justify-content:flex-end;margin-bottom:8px"><button class="iconbtn mutebtn" onclick="toggleMute()">${muted?"🔇":"🔊"}</button></div>
+  <div class="paper doc" id="doc">
+    <div class="hdr">ПАТЕНТНОЕ ДЕТЕКТИВНОЕ БЮРО · УЧЕБНАЯ ИГРА-ТЕСТ</div>
+    <h2>РЕШЕНИЕ ПО ДЕЛУ № ${esc(S.caseNo)}</h2>
+    <div class="center" style="font-size:13px">«Об украденном изобретении» · Тема 9. Государственное управление интеллектуальной собственностью</div>
+    <div class="seal">ДЕЛО<br>${S.levels[LEVELS.length-1].status==="done"?"РАСКРЫТО":"ЗАКРЫТО"}<br>★ ${R.grade} ★</div>
+    <table style="margin-top:14px">
+      <tr><th style="width:40%">ФИО</th><td>${esc(S.name)}</td></tr>
+      <tr><th>Группа</th><td>${esc(S.group||"—")}</td></tr>
+      <tr><th>Режим</th><td>${S.mode==="exam"?"Экзамен (тест)":"Расследование (тренировка, в оценку не идёт)"}${S.mode==="exam"?` · попытка на устройстве № ${S.attempt}`:""}</td></tr>
+      <tr><th>Дата и время</th><td>${fmtDate(S.started)} — ${fmtDate(S.finishedAt)}</td></tr>
+      <tr><th>Правильных ответов</th><td><b>${R.correct} из ${R.total} (${R.pct}%)</b>${R.answered<R.total?` <small>· отвечено ${R.answered}, остальные засчитаны как неверные</small>`:""}</td></tr>
+      <tr><th>Оценка (10-балльная шкала)</th><td><span class="grade">${R.grade}</span></td></tr>
+      <tr><th>Звание</th><td><b>${esc(R.rank)}</b></td></tr>
+      <tr><th>Очки / лучшая серия</th><td>${S.score} / ${S.maxStreak}</td></tr>
+      <tr><th>Боссов побеждено</th><td>${R.bosses} из ${R.totalBosses}</td></tr>
+      <tr><th>Апелляций подано</th><td>${S.appeals}</td></tr>
+      ${S.mode==="exam"?`<tr><th>Уходов из вкладки</th><td>${S.tabLeaves}${S.tabLeaves?" ⚠":""}</td></tr>`:""}
+    </table>
+    <h3>Разбор по уровням</h3>
+    <table><tr><th>Уровень</th><th>Верно</th><th>Вывод</th></tr>
+    ${R.perLevel.map(l=>`<tr><td>${l.i}. ${esc(l.org)} — «${esc(l.name)}»</td><td>${l.ok}/${l.n}${l.done?" "+"★".repeat(l.stars):""}</td><td>${l.verdict==="знает"?"✅ знает":l.verdict==="повторить"?"⚠ повторить":"— не пройден"}</td></tr>`).join("")}
+    </table>
+    <h3>Что повторить (${R.mistakes.length})</h3>
+    ${R.mistakes.length?`<table><tr><th>Вопрос</th><th>Ответ студента</th><th>Правильно</th></tr>${R.mistakes.map(m=>`<tr><td>${esc(m.q)}<br><small>ур. ${m.lvl} · ${LEVELS[m.lvl].org}</small></td><td>${esc(m.given)}</td><td>${esc(m.right)}</td></tr>`).join("")}</table>`:"<p>Ошибок нет. Блестящее расследование!</p>"}
+    <div class="sig"><span>Контрольный код: <b>${esc(S.control)}</b></span><span>Преподаватель: ____________</span></div>
+  </div>
+  <div class="row noprint" style="justify-content:center;margin-top:14px">
+    <button class="btn" id="print">🖨 Распечатать / сохранить PDF</button>
+    <button class="btn amber" id="copy">📋 Скопировать результат</button>
+    <button class="btn pink" id="again">🔄 Сыграть ещё раз</button>
+    <button class="btn ghost" id="lb">🏆 Рекорды</button>
+  </div>`;
+  document.getElementById("print").onclick=()=>window.print();
+  document.getElementById("copy").onclick=copyResult;
+  document.getElementById("again").onclick=()=>{ S=null; render(); };
+  document.getElementById("lb").onclick=showLeaderboard;
+}
+function copyResult(){
+  const t=resultText();
+  const fallback=()=>{ const ta=document.createElement("textarea"); ta.value=t; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); let ok=false; try{ ok=document.execCommand("copy"); }catch(e){} ta.remove();
+    if(ok) toast("Результат скопирован ✔"); else modal(`<h3>Скопируйте текст вручную</h3><textarea style="width:100%;height:240px">${esc(t)}</textarea>`); };
+  if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(()=>toast("Результат скопирован ✔"), fallback); else fallback();
+}
+function rain(){
+  if(RM) return;
+  for(let i=0;i<28;i++){ const d=document.createElement("div"); d.className="rain"; d.textContent=pick(["📄","🧊","⭐","🔒","📜"]);
+    d.style.left=Math.random()*100+"vw"; d.style.animationDuration=(2+Math.random()*2.5)+"s"; d.style.animationDelay=Math.random()*1.2+"s";
+    document.body.appendChild(d); setTimeout(()=>d.remove(),6000); }
+}
+
+/* ---------- защита от списывания в режиме «Экзамен» ---------- */
+document.addEventListener("visibilitychange",()=>{
+  if(!S || S.mode!=="exam" || S.finished) return;
+  if(document.hidden){ S.tabLeaves++; save(); }
+  else modal(`<h2>⚠ Внимание</h2><p>Вы покидали вкладку с экзаменом. Это зафиксировано в итоговом документе (уходов: <b>${S.tabLeaves}</b>).</p><p>Время на вопрос при этом не останавливается.</p>`);
+});
+document.addEventListener("copy",e=>{ if(S && S.mode==="exam" && !S.finished && S.screen==="question") e.preventDefault(); });
+document.addEventListener("contextmenu",e=>{ if(S && S.mode==="exam" && !S.finished && S.screen==="question") e.preventDefault(); });
+
+/* ---------- проверка банка вопросов (для преподавателя: смотрите консоль) ---------- */
+(function validate(){
+  QUESTIONS.forEach((q,i)=>{
+    const w=m=>console.warn(`QUESTIONS[${i}] (${(q.question||"").slice(0,40)}…): ${m}`);
+    if(!LEVELS[q.level]) w("нет такого уровня "+q.level);
+    if(!TYPE_LABEL[q.type]) w("неизвестный тип "+q.type);
+    if(!q.explanation) w("нет explanation");
+    if(["single","number","odd"].includes(q.type) && !(q.options && q.options[q.correct]!=null)) w("correct вне options");
+    if(q.type==="multi" && !(Array.isArray(q.correct) && q.correct.every(k=>q.options[k]!=null))) w("multi: correct должен быть массивом индексов");
+    if(q.type==="tf" && typeof q.correct!=="boolean") w("tf: correct должен быть true/false");
+    if(q.type==="match" && !(Array.isArray(q.correct) && q.correct.length===q.options.length && q.correct.every(b=>binsOf(q).includes(b)))) w("match: correct — кабинет для каждого дела");
+  });
+  LEVELS.forEach((L,i)=>{ if(bankCount(i)<L.count) console.warn(`Уровень ${i}: в банке ${bankCount(i)} вопросов, нужно ${L.count}`); });
+})();
+
+/* ---------- старт ---------- */
+render();
+</script>
+</body>
+</html>
