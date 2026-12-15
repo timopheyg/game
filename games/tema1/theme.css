@@ -1,0 +1,31 @@
+:root{
+  --bg:#140d07; --bg2:#22170c; --panel:rgba(38,27,15,.95); --panel2:#3a2a17; --line:#8a6a32;
+  --text:#fbf1dc; --muted:#d8c39a; --accent:#5ef2d0; --accent-d:#1f9c84; --gold:#ffc65c; --danger:#ff7a6a; --info:#8fe3ff;
+  --serif:"Palatino Linotype",Palatino,Georgia,serif;
+}
+body::before{background:radial-gradient(ellipse at 15% 10%,#4a3215 0,transparent 55%),radial-gradient(ellipse at 85% 85%,#123a35 0,transparent 50%),
+  repeating-radial-gradient(circle at 50% 40%,rgba(255,198,92,.035) 0 2px,transparent 2px 46px),var(--bg)}
+.blobs span{opacity:.09}
+.blobs span:nth-child(1){background:radial-gradient(circle,#ffc65c,#6b4a12 60%,transparent 70%)}
+.blobs span:nth-child(2){background:radial-gradient(circle,#5ef2d0,#0f4a40 60%,transparent 70%)}
+.blobs span:nth-child(3){background:radial-gradient(circle,#ff9a5a,#5a2410 60%,transparent 70%)}
+h1{color:var(--gold);text-shadow:0 2px 0 #5a3000,0 0 22px rgba(255,198,92,.4);letter-spacing:.02em}
+.panel{border-width:2px;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 0 0 4px rgba(255,198,92,.06)}
+.btn-main{background:linear-gradient(180deg,#ffd77e,#c98a1f);color:#2a1500;border-color:#ffeab8}
+.btn-gold{background:linear-gradient(180deg,#8ff5e1,#22a88f);color:#05261f;border-color:#d4fff5}
+.hud{background:rgba(20,13,7,.94)}
+.hud .chip{background:#33240f}
+input[type=text]{background:#1d140a}
+.opt .k{background:#1d140a}
+.qtag{background:#ffd98a}
+.timer>i{background:linear-gradient(90deg,#5ef2d0,#9ff7e6)}
+.gear{animation:spin linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.map .hand{animation:spin 60s linear infinite;transform-origin:180px 270px}
+.tube-on{filter:drop-shadow(0 0 4px #5ef2d0)}
+.bolt{animation:bolt .5s ease-out both;stroke-dasharray:80;stroke-dashoffset:80}
+@keyframes bolt{50%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.smoke{animation:smoke 1.2s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes smoke{from{opacity:.9;transform:scale(.6)}to{opacity:0;transform:translateY(-20px) scale(1.6)}}
+.glitch{animation:glitch .15s steps(2) 5}
+@keyframes glitch{50%{opacity:.2}}
