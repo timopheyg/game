@@ -63,7 +63,7 @@ const TH = {
   },
 
   map() {
-    const pts = [[90, 440], [260, 370], [95, 270], [265, 185], [175, 85]];
+    const pts = [[90, 420], [260, 352], [95, 262], [265, 180], [175, 88]];
     const m = mapNodes({ pts, fill: "#3a3a3a", fillDone: "#2e4d33", fillLocked: "#222", stroke: "#f4c430", strokeLocked: "#555",
       label: "#fff6d6", labelLocked: "#8a8a8a", star: "#ffd166", starOff: "#555", halo: "#151515", labelAbove: i => i === 4,
       shape: (x, y, locked, done) => `<rect class="ring" x="${x - 34}" y="${y - 30}" width="68" height="60" rx="6" fill="${locked ? "#222" : done ? "#2e4d33" : "#3a3a3a"}" stroke="${locked ? "#555" : "#f4c430"}" stroke-width="3"/>

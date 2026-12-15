@@ -1,0 +1,33 @@
+:root{
+  --bg:#08202f; --bg2:#0d2d40; --panel:rgba(12,44,62,.95); --panel2:#123a52; --line:#3d6f8a;
+  --text:#fdf6e3; --muted:#c9d8de; --accent:#5fe0b5; --accent-d:#21946d; --gold:#f2c14e; --danger:#ff7a6a; --info:#8fd3ff;
+  --serif:"Georgia","Times New Roman",serif; --r:14px;
+}
+body::before{background:radial-gradient(ellipse at 50% 0%,#1d5b7c 0,transparent 60%),
+  repeating-radial-gradient(ellipse at 50% 120%,rgba(255,255,255,.025) 0 2px,transparent 2px 28px),var(--bg)}
+.blobs span{opacity:.1}
+.blobs span:nth-child(1){background:radial-gradient(circle,#8fd3ff,#0b4a6b 60%,transparent 70%)}
+.blobs span:nth-child(2){background:radial-gradient(circle,#f2c14e,#6b4a12 60%,transparent 70%)}
+h1{color:var(--gold);text-shadow:0 2px 0 #3b2410,0 0 20px rgba(242,193,78,.35);font-style:italic}
+.panel{border:2px solid #3d6f8a;box-shadow:0 0 0 4px rgba(242,193,78,.08) inset,var(--shadow)}
+.btn-main{background:linear-gradient(180deg,#f7d57a,#c98f1f);color:#2a1700;border-color:#fff0c4}
+.btn-gold{background:linear-gradient(180deg,#8cf0cd,#21946d);color:#03251a;border-color:#d4fff0}
+.hud{background:rgba(8,32,47,.94)}
+.hud .chip{background:#0f3247}
+input[type=text]{background:#0a2638}
+.opt .k{background:#0a2638}
+.qtag{background:#f2c14e}
+.timer>i{background:linear-gradient(90deg,#5fe0b5,#8fd3ff)}
+.etext.panel{background:#0a2638!important}
+.wv{animation:wv 3s ease-in-out infinite}
+@keyframes wv{50%{transform:translateX(6px)}}
+.bob{animation:bob2 2.2s ease-in-out infinite}
+@keyframes bob2{50%{transform:translateY(3px) rotate(2deg)}}
+.waves{animation:waves 4s linear infinite}.waves2{animation:waves 2.8s linear infinite reverse}
+@keyframes waves{to{transform:translateX(40px)}}
+.splash{animation:fadeup 1s ease-out both}
+@keyframes fadeup{from{opacity:1}to{opacity:0}}
+#seaShip.rock .bob{animation:rockit .6s ease-in-out 2}
+@keyframes rockit{25%{transform:rotate(-14deg)}75%{transform:rotate(12deg)}}
+.boom{animation:boom .6s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes boom{from{transform:scale(.2);opacity:1}to{transform:scale(1.8);opacity:0}}
