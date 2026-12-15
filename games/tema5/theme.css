@@ -1,0 +1,38 @@
+:root{
+  --bg:#05061a; --bg2:#0c0e2a; --panel:rgba(14,17,48,.93); --panel2:#1a1f52; --line:#3a4290;
+  --text:#eef4ff; --muted:#aab4e6; --accent:#7df9ff; --accent-d:#1fb5c4; --gold:#ffe66d; --danger:#ff6b8b; --info:#7df9ff;
+  --serif:"Segoe UI",system-ui,sans-serif; --r:18px;
+}
+body::before{background:radial-gradient(ellipse at 15% 15%,#2a1460 0,transparent 50%),radial-gradient(ellipse at 85% 80%,#003c5a 0,transparent 50%),
+  radial-gradient(1px 1px at 20% 30%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 70% 60%,#fff 50%,transparent 51%),radial-gradient(1.5px 1.5px at 40% 80%,#fff 50%,transparent 51%),
+  radial-gradient(1px 1px at 85% 20%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 55% 10%,#cff 50%,transparent 51%),var(--bg);background-size:auto,auto,220px 220px,180px 180px,260px 260px,200px 200px,240px 240px,auto}
+.blobs span{opacity:.12}
+.blobs span:nth-child(1){background:radial-gradient(circle,#b388ff,#3d1a7a 60%,transparent 70%)}
+.blobs span:nth-child(2){background:radial-gradient(circle,#7df9ff,#0b4a6b 60%,transparent 70%)}
+h1{color:var(--accent);text-shadow:0 0 12px rgba(125,249,255,.7),0 0 30px rgba(122,60,255,.6);font-weight:800;letter-spacing:.03em}
+h2{color:#e8f7ff;text-shadow:0 0 10px rgba(125,249,255,.35)}
+.panel{border:1px solid rgba(125,249,255,.35);box-shadow:0 0 0 1px rgba(122,60,255,.3),0 0 24px rgba(125,249,255,.12),var(--shadow);backdrop-filter:blur(4px)}
+.btn-main{background:linear-gradient(90deg,#7df9ff,#b388ff);color:#05061a;border-color:#e0fbff;box-shadow:0 0 16px rgba(125,249,255,.45)}
+.btn-gold{background:linear-gradient(90deg,#ffe66d,#ff9f6b);color:#2a1300;border-color:#fff5c4}
+button:hover{border-color:var(--accent);box-shadow:0 0 10px rgba(125,249,255,.35)}
+.hud{background:rgba(5,6,26,.92);border-color:rgba(125,249,255,.35)}
+.hud .chip{background:#141a46}
+input[type=text]{background:#0a0d2e}
+.opt .k{background:#0a0d2e;color:var(--accent)}
+.qtag{background:#b388ff}
+.timer>i{background:linear-gradient(90deg,#7df9ff,#b388ff);box-shadow:0 0 8px #7df9ff}
+.etext.panel{background:#0a0d2e!important}
+.sweep{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.blip{animation:blip 1.6s ease-in-out infinite}
+@keyframes blip{50%{opacity:.35}}
+.tw{animation:blip 2.5s ease-in-out infinite}
+.route{animation:route 1.2s linear infinite}
+@keyframes route{to{stroke-dashoffset:-14}}
+.flame{animation:blip .2s infinite}
+.rock{animation:rock .55s ease-in both}
+@keyframes rock{from{transform:translate(360px,0)}to{transform:translate(var(--tx),74px);opacity:0}}
+#spShip.hit path:first-child{animation:hitc .5s .45s}
+@keyframes hitc{0%,100%{fill:#e8f7ff}30%,70%{fill:#ff4d4d}}
+.laser{animation:laser .5s ease-out both}
+@keyframes laser{from{opacity:1}to{opacity:0}}
