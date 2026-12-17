@@ -26,7 +26,7 @@
      fill   : q — текст с ___ на месте пропуска, accept — допустимые ответы (первый показывается как правильный);
      error  : text — фраза, где ошибка записана как {неверное|верное}; q — (необязательно) инструкция.
    ===================================================================== */
-const QUESTION_BANK = {
+let QUESTION_BANK = {
   "subject": "Тема 9. Государственное управление интеллектуальной собственностью",
   "topics": [
     { "id": 1, "name": "Система органов управления ИС. ГКНТ и РНТБ" },
@@ -621,7 +621,7 @@ function lev(a, b) { const m = a.length, n = b.length; const d = Array.from({ le
   for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
 function plural(n, a, b, c) { const m10 = n % 10, m100 = n % 100; if (m10 === 1 && m100 !== 11) return a; if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return b; return c; }
 function fmtTime(ms) { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)} мин ${String(s % 60).padStart(2, "0")} с`; }
-const QMAP = Object.fromEntries(QUESTION_BANK.questions.map(q => [q.id, q]));
+let QMAP = Object.fromEntries(QUESTION_BANK.questions.map(q => [q.id, q]));
 const topicName = t => (QUESTION_BANK.topics.find(x => x.id === t) || {}).name || ("Тема " + t);
 function confirmBox(text, yes = "Да", no = "Отмена") {
   return new Promise(res => { const o = document.createElement("div"); o.className = "overlay"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
@@ -728,7 +728,21 @@ function newState(name, group) {
     sample, used: {}, answers: [], echo: [], attempts: [], run: null, screen: "map", finished: false, savedBoard: false, nextZone: null };
 }
 function save() { if (!S) return; try { store.setItem(CONFIG.saveKey, JSON.stringify(S)); } catch (e) {} }
-function load() { try { const s = JSON.parse(store.getItem(CONFIG.saveKey)); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
+/* Вопросы могли измениться в редакторе: убираем из сохранения пропавшие, добавляем новые */
+function fixSave(s) {
+  try {
+    s.sample = s.sample || {};
+    for (const t of QUESTION_BANK.topics) {
+      const ids = QUESTION_BANK.questions.filter(q => q.topic === t.id).map(q => q.id);
+      const cur = (s.sample[t.id] || []).filter(id => QMAP[id] && QMAP[id].topic === t.id);
+      s.sample[t.id] = cur.concat(shuffle(ids.filter(id => !cur.includes(id))));
+    }
+    s.echo = (s.echo || []).filter(id => QMAP[id]);
+    if (s.run && (s.run.steps || []).some(st => st.k === "q" && !QMAP[st.id])) { s.run = null; s.screen = "map"; }
+  } catch (e) {}
+  return s;
+}
+function load() { try { const s = JSON.parse(store.getItem(CONFIG.saveKey)); return s && s.v === 1 ? fixSave(s) : null; } catch (e) { return null; } }
 function clearSave() { store.removeItem(CONFIG.saveKey); }
 function board() { try { return JSON.parse(store.getItem(CONFIG.boardKey)) || []; } catch (e) { return []; } }
 
@@ -1291,7 +1305,7 @@ function screenFinal(fresh) {
    <h3>По темам</h3><div class="bars">${r.topics.map(t => `<div class="bar"><span>${t.id}. ${esc(t.name)}</span><b>${t.pct === null ? "—" : `${t.pct}% (${t.c}/${t.n})`}</b>
      <div class="track"><i style="width:${t.pct || 0}%;background:${t.pct === null ? "transparent" : t.pct >= 75 ? "var(--accent)" : t.pct >= 60 ? "var(--gold)" : "var(--danger)"}"></i></div></div>`).join("")}</div>
    <h3>Вопросы с ошибками (${r.mistakes.length})</h3>
-   ${r.mistakes.length ? r.mistakes.map(m => { const q = QMAP[m.id]; return `<div class="mist"><b>${esc(q.q || q.text.replace(/\{([^|}]+)\|[^}]+\}/, "$1"))}</b><br>
+   ${r.mistakes.length ? r.mistakes.map(m => { const q = QMAP[m.id]; if (!q) return ""; return `<div class="mist"><b>${esc(q.q || q.text.replace(/\{([^|}]+)\|[^}]+\}/, "$1"))}</b><br>
      <span class="muted">Твой ответ:</span> ${esc(m.chosen)}<br><span class="muted">Правильно:</span> <b style="color:var(--accent)">${esc(correctText(q))}</b><br><small>💡 ${esc(q.explain)}</small></div>`; }).join("") : `<p>Ни одной ошибки — блестяще!</p>`}
    <div class="row c" style="margin-top:8px"><button class="btn-gold" data-act="copy" autofocus>📋 Скопировать результат для преподавателя</button></div>
    <textarea id="rep" class="sr" aria-hidden="true" tabindex="-1">${esc(reportText(r))}</textarea>
@@ -1373,9 +1387,32 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { pau
 window.addEventListener("beforeunload", save);
 
 /* Отладочный доступ (для автотестов и преподавателя в консоли) */
-window.ArchiveGame = { get state() { return S; }, get current() { return T; }, results: () => results(), report: () => reportText(results()), bank: QUESTION_BANK };
+window.ArchiveGame = { get state() { return S; }, get current() { return T; }, results: () => results(), report: () => reportText(results()), get bank() { return QUESTION_BANK; } };
 
-screenStart();
+/* =====================================================================
+   ВОПРОСЫ ИЗ ФАЙЛА questions.json (его меняет редактор преподавателя).
+   Если файл недоступен (например, игра открыта с диска) — работает встроенный банк выше.
+   ===================================================================== */
+function validBank(b) {
+  try {
+    if (!b || !Array.isArray(b.topics) || b.topics.length !== 5 || !Array.isArray(b.questions)) return false;
+    const types = ["single", "tf", "order", "match", "fill", "error"];
+    for (const t of b.topics) if (!(t.id >= 1 && t.id <= 5) || !b.questions.some(q => q.topic === t.id)) return false;
+    return b.questions.every(q => q && q.id && types.includes(q.type) && q.topic >= 1 && q.topic <= 5 && q.explain !== undefined);
+  } catch (e) { return false; }
+}
+function applyBank(b) { QUESTION_BANK = b; QMAP = Object.fromEntries(b.questions.map(q => [q.id, q])); }
+(async () => {
+  if (/^https?:/.test(location.protocol)) {
+    app.innerHTML = '<p class="center muted" style="margin-top:30vh">Загрузка вопросов…</p>';
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 7000);
+      const r = await fetch("questions.json?t=" + Date.now(), { cache: "no-store", signal: ctl.signal }); clearTimeout(tm);
+      if (r.ok) { const b = await r.json(); if (validBank(b)) applyBank(b); }
+    } catch (e) { /* остаёмся на встроенном банке */ }
+  }
+  screenStart();
+})();
 </script>
 </body>
 </html>
