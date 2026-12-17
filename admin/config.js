@@ -2,5 +2,5 @@
    например: "https://voprosy.имя.workers.dev". Пока пусто — редактор работает
    в режиме «скачать файл». */
 window.EDITOR_CONFIG = {
-  worker: ""
+  worker: "https://voprosy.brawlstars-kee.workers.dev"
 };
